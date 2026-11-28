@@ -95,6 +95,34 @@ const PREISE = {
   spanneProzent: 0.2,
   rundungSpanne: 10,
 
+  /* --- Wer arbeitet ------------------------------------------------------
+   * Zurzeit sind das zwei Leute: Just und Luis. Mehr gibt es nicht, also
+   * empfiehlt das Werkzeug auch nie mehr. Kommt jemand dazu, hier erhöhen –
+   * die Empfehlung rechnet dann von selbst damit.
+   *
+   * Die Schwellen sagen, ab wann sich eine zweite Person lohnt. Sie sind
+   * Erfahrungswerte und gehören nach den ersten Aufträgen nachgezogen: Wenn
+   * ihr regelmäßig zu zweit losfahrt, obwohl hier „allein" steht, sind sie
+   * zu hoch angesetzt.
+   * ---------------------------------------------------------------------- */
+  team: {
+    // Wie viele Personen überhaupt zur Verfügung stehen
+    verfuegbar: 2,
+
+    // Ab dieser Menge lohnt die zweite Person bei einer Entrümpelung (m³)
+    zweitePersonAbKubikmeter: 12,
+
+    // Ab dieser Etage ohne Aufzug trägt man besser zu zweit …
+    zweitePersonAbEtageOhneAufzug: 2,
+    // … aber erst ab dieser Menge; für drei Kisten lohnt es nicht (m³)
+    etageErstAbKubikmeter: 6,
+
+    // Was eine Person an einem Arbeitstag schafft (Personenstunden).
+    // Geht ein Auftrag allein darüber hinaus, wird er mehrtägig – dann ist
+    // die zweite Person meist die günstigere Lösung.
+    stundenProTagUndPerson: 8,
+  },
+
   /* --- Nur Entrümpelung --------------------------------------------------- */
   entruempelung: {
     // Preis pro Quadratmeter Wohnfläche (in Euro)
@@ -367,6 +395,17 @@ function formatVolumen(kubikmeter) {
   }).format(kubikmeter) + ' m\u00b3';
 }
 
+/**
+ * Kurzform der Slot-Länge für enge Stellen wie die Vergleichstabelle:
+ * nur Stunden oder nur Tage, ohne die Erklärung dahinter. Die ausführliche
+ * Fassung steht weiter oben in der Zeitplanung.
+ */
+function formatZeitslotKurz(stunden) {
+  if (stunden <= PREISE.arbeitstagStunden) return formatStunden(stunden);
+  const tage = Math.ceil((stunden / PREISE.arbeitstagStunden) * 2) / 2;
+  return String(tage).replace('.', ',') + ' Tage';
+}
+
 /** Stundenangabe, z. B. "4,5 Std." */
 function formatStunden(stunden) {
   return new Intl.NumberFormat('de-DE', {
@@ -493,6 +532,138 @@ function schaetzeGartenstunden(eingaben) {
     fehlt: [],
     teile: teile,
   };
+}
+
+/* =============================================================================
+ * Arbeitskraft-Empfehlung
+ * -----------------------------------------------------------------------------
+ * Beantwortet eine Frage, die sonst jedes Mal im Kopf beantwortet wird:
+ * Fahren wir zu zweit hin oder reicht einer?
+ *
+ * Die Empfehlung geht nie über PREISE.team.verfuegbar hinaus – es nützt
+ * nichts, drei Leute zu empfehlen, wenn es nur zwei gibt. Reicht auch die
+ * zweite Person nicht, steht das als Warnung da, statt eine dritte zu
+ * erfinden.
+ * ========================================================================== */
+
+/**
+ * Welche Teamgröße passt zu diesem Auftrag?
+ *
+ * @returns {{personen:number, gruende:string[], warnungen:string[]}}
+ */
+function empfehlePersonen(eingaben) {
+  const t = PREISE.team;
+  const gruende = [];
+  const warnungen = [];
+  let personen = 1;
+
+  function brauchtZwei(grund) {
+    personen = Math.max(personen, 2);
+    gruende.push(grund);
+  }
+
+  const art = AUFTRAGSARTEN[eingaben.auftragsart] ? eingaben.auftragsart : 'entruempelung';
+  const modell = AUFTRAGSARTEN[art].modell;
+
+  /* --- Schweres Einzelstück: nicht verhandelbar ------------------------- */
+  // Ein Klavier oder ein Tresor ist keine Frage der Zeit, sondern des
+  // Rückens. Das gilt unabhängig von Menge und Etage.
+  if (eingaben.schwerlast) {
+    brauchtZwei('Schweres Einzelstück dabei – zu zweit tragen, nicht allein');
+  }
+
+  /* --- Menge -------------------------------------------------------------- */
+  // Für die Schätzung wird dasselbe Volumen benutzt, mit dem auch gerechnet
+  // wird: angegeben, sonst aus der Wohnfläche.
+  const e = PREISE.entruempelung;
+  const faktor = e.vermuellung[eingaben.vermuellungsgrad] || 1;
+  const volumen = Number(eingaben.volumen) > 0
+    ? Number(eingaben.volumen)
+    : (Number(eingaben.wohnflaeche) || 0) * e.kubikmeterProQuadratmeter * faktor;
+
+  if (modell === 'flaeche' && volumen >= t.zweitePersonAbKubikmeter) {
+    brauchtZwei('Ab ' + formatVolumen(t.zweitePersonAbKubikmeter) +
+      ' lohnt die zweite Person – hier sind es ' + formatVolumen(volumen));
+  }
+
+  /* --- Tragen ohne Aufzug ------------------------------------------------- */
+  const etagen = etagenAlsZahl(eingaben.etage);
+  if (!eingaben.aufzug &&
+      etagen >= t.zweitePersonAbEtageOhneAufzug &&
+      volumen >= t.etageErstAbKubikmeter) {
+    brauchtZwei(etagen + '. Etage ohne Aufzug bei ' + formatVolumen(volumen) +
+      ' – allein wird das ein langer Tag');
+  }
+
+  /* --- Länger als ein Arbeitstag ------------------------------------------
+   * Entscheidend ist die DAUER VOR ORT, nicht die Summe der Personenstunden:
+   * Ein Arbeitstag ist ein Tag am Stück, und die Fahrten zum Wertstoffhof
+   * zählen voll dazu. Sie sind der Grund, warum sich die Zeit mit einer
+   * zweiten Person nicht halbiert – gefahren wird gemeinsam, nur das Räumen
+   * teilt sich.
+   *
+   * Die Dauer kommt aus der Hauptrechnung selbst, damit hier keine zweite,
+   * stillschweigend abweichende Formel entsteht.
+   * -------------------------------------------------------------------- */
+  const vergleich = vergleicheTeamgroessen(eingaben);
+  const dauerAllein = vergleich[0] ? vergleich[0].ergebnis.dauerVorOrt : 0;
+
+  if (dauerAllein > t.stundenProTagUndPerson) {
+    brauchtZwei('Allein wären das ' + formatStunden(dauerAllein) +
+      ' vor Ort – mehr als ein Arbeitstag');
+  }
+
+  /* --- Reicht auch die zweite Person nicht? ------------------------------- */
+  personen = Math.min(personen, t.verfuegbar);
+  const empfohlen = vergleich.find(function (z) { return z.personen === personen; });
+  const dauerEmpfohlen = empfohlen ? empfohlen.ergebnis.dauerVorOrt : dauerAllein;
+  if (dauerEmpfohlen > t.stundenProTagUndPerson) {
+    const tage = Math.ceil((dauerEmpfohlen / t.stundenProTagUndPerson) * 2) / 2;
+    warnungen.push('Auch zu ' + personen + ' sind das ' +
+      formatStunden(dauerEmpfohlen) + ' vor Ort, also etwa ' +
+      String(tage).replace('.', ',') + ' Arbeitstage. Mehr Leute gibt es ' +
+      'nicht – entweder auf zwei Tage legen oder jemanden dazuholen.');
+  }
+
+  if (!gruende.length) {
+    gruende.push('Kleiner Auftrag – allein zu schaffen');
+  }
+
+  return { personen: personen, gruende: gruende, warnungen: warnungen };
+}
+
+/**
+ * Was kostet welche Teamgröße, und wie lange dauert sie?
+ *
+ * Verglichen wird bei GLEICHER ARBEIT, nicht bei gleicher Eingabe. Das ist
+ * der Knackpunkt beim Stundenauftrag: Dort gibt man die Dauer vor Ort ein,
+ * und mit zwei Leuten ist dieselbe Arbeit in der halben Zeit erledigt. Würde
+ * man einfach die Personenzahl hochsetzen und die Dauer stehen lassen,
+ * verdoppelte sich der Preis – das wäre keine Entscheidungshilfe, sondern
+ * eine Falle.
+ *
+ * Bei der Entrümpelung kommt die Arbeitszeit ohnehin aus der Menge und ist
+ * von der Teamgröße unabhängig; dort ist nichts umzurechnen.
+ *
+ * @returns {{personen:number, ergebnis:object}[]} eine Zeile je Teamgröße
+ */
+function vergleicheTeamgroessen(eingaben) {
+  const modell = AUFTRAGSARTEN[eingaben.auftragsart]
+    ? AUFTRAGSARTEN[eingaben.auftragsart].modell
+    : 'flaeche';
+  const gewaehlt = Math.max(1, Number(eingaben.personen) || 1);
+  const personenstunden = (Number(eingaben.dauer) || 0) * gewaehlt;
+
+  const zeilen = [];
+  for (let n = 1; n <= PREISE.team.verfuegbar; n++) {
+    const angepasst = Object.assign({}, eingaben, { personen: n });
+    if (modell === 'stunden') {
+      // Gleiche Arbeit, auf n Leute verteilt
+      angepasst.dauer = personenstunden / n;
+    }
+    zeilen.push({ personen: n, ergebnis: berechnePreis(angepasst) });
+  }
+  return zeilen;
 }
 
 /* -----------------------------------------------------------------------------

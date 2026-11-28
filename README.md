@@ -471,6 +471,62 @@ Zusatzkosten. Ursprünglich war „15 % auf den Gesamtpreis" vorgegeben. Das war
 vertretbar, solange der Transport keine eigene Position war; jetzt würde es
 die Deponiefahrt teurer machen, nur weil die Wohnung im dritten Stock liegt.
 
+### Arbeitskraft: allein oder zu zweit?
+
+Unter der Personenauswahl steht ein Vorschlag, der zum eingetragenen Auftrag
+passt, mit Begründung. **Er überschreibt die Auswahl nicht** – wer bewusst
+allein fährt, soll das tun können; der Kasten zeigt dann beides nebeneinander.
+
+Die Schwellen stehen in `js/pricing.js` unter `PREISE.team`:
+
+| Wert | Vorgabe | Bedeutung |
+|---|---|---|
+| `verfuegbar` | 2 | Just und Luis. **Mehr wird nie empfohlen.** |
+| `zweitePersonAbKubikmeter` | 12 m³ | ab dieser Menge lohnt die zweite Person |
+| `zweitePersonAbEtageOhneAufzug` | 2 | ab dieser Etage wird getragen … |
+| `etageErstAbKubikmeter` | 6 m³ | … aber erst ab dieser Menge |
+| `stundenProTagUndPerson` | 8 Std. | was ein Arbeitstag hergibt |
+
+Zu zweit wird außerdem immer geraten, wenn **Schwerlast** angekreuzt ist
+(Klavier, Tresor, Werkbank). Das ist keine Frage der Zeit, sondern des
+Rückens. Nennt die Anfrage-Mail „Sehr Schweres", setzt der Import das Häkchen
+von selbst.
+
+Reicht auch die zweite Person nicht, steht das als Warnung da – eine dritte
+wird **nicht** erfunden:
+
+> Auch zu 2 sind das 9,45 Std. vor Ort, also etwa 1,5 Arbeitstage. Mehr Leute
+> gibt es nicht – entweder auf zwei Tage legen oder jemanden dazuholen.
+
+### Was die zweite Person kostet
+
+Nach dem Rechnen steht im Ergebnis eine Tabelle:
+
+| Team | Vor Ort | Zeitslot | Richtwert |
+|---|---|---|---|
+| Allein | 12,9 Std. | 2,5 Tage | 1.038 € |
+| **2 Personen** | **9,45 Std.** | **2 Tage** | **1.353 €** |
+
+> Zu zweit: 3,45 Std. früher fertig, dafür 315 € teurer. Grund: Zum
+> Wertstoffhof fahrt ihr gemeinsam, die Fahrzeit zählt für beide.
+
+**Dass die zweite Person den Auftrag teurer macht, ist kein Rechenfehler.**
+Bei 32 m³ sind acht Fahrten nötig; fahrt ihr gemeinsam, zählt jede Fahrt
+doppelt. Das Räumen teilt sich, das Fahren nicht – deshalb halbiert sich die
+Zeit nicht, der Lohnanteil steigt aber.
+
+Wer das ändern will: `PREISE.transport.nurEinePersonFaehrt` auf `true`
+setzen. Dann fährt einer zum Hof, während der andere weiterräumt. Die zweite
+Person kostet dann nichts extra und spart trotzdem Zeit. Ob das praktisch
+geht, hängt am Auftrag – deshalb steht es auf `false`.
+
+**Verglichen wird bei gleicher Arbeit, nicht bei gleicher Eingabe.** Beim
+Stundenauftrag (Garten, Abbruch, Bau) gibt man die Dauer vor Ort ein; mit
+zwei Leuten ist dieselbe Arbeit in der halben Zeit erledigt. Würde die
+Tabelle einfach die Personenzahl hochsetzen und die Dauer stehen lassen,
+verdoppelte sich der Preis – das wäre keine Entscheidungshilfe, sondern eine
+Falle.
+
 ### Zeitplanung
 
 Angezeigt werden Personenstunden, Dauer vor Ort und ein Kalender-Zeitslot

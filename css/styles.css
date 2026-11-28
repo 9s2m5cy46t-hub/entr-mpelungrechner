@@ -352,6 +352,44 @@ input[type="file"] {
 }
 .bild-option { margin-top: 12px; }
 
+/* --- Teamgrößen-Vergleich ------------------------------------------------ */
+.team-vergleich { margin-top: 22px; }
+.team-tabelle {
+  width: 100%;
+  margin-top: 6px;
+  border-collapse: collapse;
+  font-size: 1rem;
+}
+.team-tabelle th,
+.team-tabelle td {
+  padding: 9px 4px;
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--linie);
+}
+/* Die Teamspalte darf umbrechen, die Zahlen daneben nicht */
+.team-tabelle th:first-child,
+.team-tabelle td:first-child { white-space: normal; }
+.team-tabelle th:first-child,
+.team-tabelle td:first-child { text-align: left; }
+.team-tabelle thead th {
+  font-size: 0.9rem;
+  color: var(--text-leise);
+  font-weight: 700;
+}
+/* Die empfohlene Zeile hervorheben, ohne die andere zu verstecken */
+.team-tabelle tr.empfohlen td {
+  background: var(--gruen-hell);
+  font-weight: 800;
+  color: var(--gruen-dunkel);
+}
+.team-tabelle tr.gewaehlt td:first-child::after {
+  content: " (gewählt)";
+  font-weight: 400;
+  font-size: 0.88rem;
+  color: var(--text-leise);
+}
+
 /* --- Ergebnis ------------------------------------------------------------- */
 .ergebnis {
   border: 2px solid var(--gruen-dunkel);

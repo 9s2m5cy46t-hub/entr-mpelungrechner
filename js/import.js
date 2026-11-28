@@ -346,6 +346,7 @@ function leseRechnerDaten(mailtext) {
     const k = eintrag.toLowerCase();
     if (RD_BESONDERES[k] && arten.indexOf(RD_BESONDERES[k]) === -1) arten.push(RD_BESONDERES[k]);
     if (RD_WARNUNG[k]) warnungen.push(RD_WARNUNG[k]);
+    if (k === 'schwerlast') felder.schwerlast = true;
     if (k === 'sonstiges') warnungen.push('Eigene Angabe im Feld "Besonderes" – Mailtext lesen.');
   });
   if (arten.length) {
@@ -740,6 +741,9 @@ function leseAnfrage(mailtext) {
     warnungen.push('Verwertbares, bei Besichtigung gegenrechnen');
   }
   if (/sehr schweres|klavier|tresor|schwerlast/.test(bt)) {
+    // Nicht nur warnen, sondern auch ins Formular setzen: Davon hängt die
+    // Arbeitskraft-Empfehlung ab, und eine Warnung allein ändert nichts.
+    felder.schwerlast = true;
     warnungen.push('Schwerlast, mindestens 2 Personen');
   }
   /*

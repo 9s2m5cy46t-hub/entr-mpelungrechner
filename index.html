@@ -362,7 +362,15 @@
           <option value="3">3 Personen</option>
           <option value="4">4 Personen</option>
         </select>
+        <!--
+          3 und 4 bleiben wählbar, falls doch einmal jemand aushilft. Die
+          Empfehlung darunter geht nie darüber hinaus, was es wirklich gibt
+          (PREISE.team.verfuegbar).
+        -->
       </div>
+
+      <!-- Vorschlag zur Teamgröße, passend zum eingetragenen Auftrag -->
+      <div id="team-kasten" class="bericht-block" hidden aria-live="polite"></div>
     </section>
 
     <!-- ---------------------------------------------------------------
@@ -419,6 +427,26 @@
           <label class="schalter-option">
             <input type="radio" name="aufzug" value="nein" checked>
             <span>Nein</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="feld">
+        <span class="label-block">Etwas sehr Schweres dabei?</span>
+        <p class="hinweis">
+          Klavier, Tresor, Werkbank, Kühltruhe – alles, was man zu zweit
+          trägt oder gar nicht
+        </p>
+        <div class="auswahl-liste">
+          <label class="auswahl">
+            <input type="checkbox" id="schwerlast" name="schwerlast" value="ja">
+            <span class="auswahl-inhalt">
+              <span class="auswahl-titel">Ja, Schwerlast dabei</span>
+              <span class="auswahl-text">
+                Dann wird mit zwei Personen gerechnet – allein ist das
+                keine Frage der Zeit, sondern des Rückens.
+              </span>
+            </span>
           </label>
         </div>
       </div>
@@ -541,6 +569,17 @@
       <li><span>Zeitslot im Kalender</span><span id="plan-slot">–</span></li>
       <li><span id="plan-fahrten-label">Fahrten zur Entsorgung</span><span id="plan-fahrten">–</span></li>
     </ul>
+
+    <div id="team-vergleich" class="team-vergleich" hidden>
+      <p class="preis-label">Allein oder zu zweit?</p>
+      <table class="team-tabelle">
+        <thead>
+          <tr><th>Team</th><th>Vor Ort</th><th>Zeitslot</th><th>Richtwert</th></tr>
+        </thead>
+        <tbody id="team-tabelle-koerper"></tbody>
+      </table>
+      <p class="hinweis" id="team-vergleich-hinweis"></p>
+    </div>
 
     <details class="details">
       <summary>Wie kommt der Preis zustande?</summary>

@@ -22,6 +22,10 @@
   const feldKilometer = document.getElementById('feld-kilometer');
   const volumenHinweis = document.getElementById('volumen-hinweis');
   const volumenFeld = document.getElementById('volumen');
+  const teamKasten = document.getElementById('team-kasten');
+  const teamVergleich = document.getElementById('team-vergleich');
+  const teamTabelle = document.getElementById('team-tabelle-koerper');
+  const teamVergleichHinweis = document.getElementById('team-vergleich-hinweis');
   const spanneHinweis = document.getElementById('spanne-hinweis');
   const dauerFeld = document.getElementById('dauer');
   const gartenKasten = document.getElementById('garten-schaetzung');
@@ -147,6 +151,57 @@
     gartenKasten.hidden = !block;
   }
 
+  /* ---------------------------------------------------------------------------
+   * Arbeitskraft-Empfehlung
+   * -----------------------------------------------------------------------------
+   * Schlägt die Teamgröße vor, die zum eingetragenen Auftrag passt, und sagt
+   * warum. Die Auswahl wird NICHT überschrieben: Wer bewusst allein fährt,
+   * soll das tun können. Der Kasten zeigt dann beides nebeneinander.
+   * ------------------------------------------------------------------------ */
+  function aktualisiereTeamvorschlag() {
+    if (!teamKasten) return;
+
+    const eingaben = leseFormular();
+    // Ohne Mengenangabe gibt es nichts zu empfehlen – die Empfehlung hinge
+    // sonst allein an der Grundpauschale.
+    const hatGrundlage = aktuellesModell() === 'flaeche'
+      ? (eingaben.volumen > 0 || eingaben.wohnflaeche > 0)
+      : eingaben.dauer > 0;
+    if (!hatGrundlage) {
+      teamKasten.hidden = true;
+      teamKasten.replaceChildren();
+      return;
+    }
+
+    const rat = empfehlePersonen(eingaben);
+    const gewaehlt = eingaben.personen;
+    const zeilen = rat.gruende.slice();
+
+    let titel;
+    let klasse;
+    if (gewaehlt === rat.personen) {
+      titel = 'Passt: ' + rat.personen + (rat.personen === 1 ? ' Person' : ' Personen');
+      klasse = 'bericht-ok';
+    } else if (gewaehlt < rat.personen) {
+      titel = 'Vorschlag: ' + rat.personen + ' Personen (gewählt: ' + gewaehlt + ')';
+      klasse = 'bericht-warnung';
+      zeilen.push('Oben steht ' + gewaehlt + ' – wer das so lässt, sollte wissen, ' +
+        'warum. Der Vergleich nach dem Rechnen zeigt, was beides kostet.');
+    } else {
+      titel = 'Mehr als nötig: ' + gewaehlt + ' gewählt, ' + rat.personen + ' würden reichen';
+      klasse = 'bericht-warnung';
+      zeilen.push('Jede weitere Person fährt mit und kostet Fahrzeit – ' +
+        'das macht den Auftrag teurer, ohne ihn viel schneller zu machen.');
+    }
+
+    rat.warnungen.forEach(function (w) { zeilen.push(w); });
+
+    teamKasten.replaceChildren();
+    const block = berichtAbschnitt(titel, zeilen, klasse);
+    if (block) teamKasten.append(block);
+    teamKasten.hidden = !block;
+  }
+
   function aktualisiereSchaetzung(darfSchreiben) {
     if (!gartenKasten) return;
 
@@ -251,6 +306,7 @@
       volumen: Number(daten.get('volumen')) || 0,
       volumenMin: volumenSpanne ? volumenSpanne.min : 0,
       volumenMax: volumenSpanne ? volumenSpanne.max : 0,
+      schwerlast: daten.get('schwerlast') === 'ja',
       zone: daten.get('zone'),
       kilometer: Number(daten.get('kilometer')) || 0,
       abfallarten: daten.getAll('abfallarten'),
@@ -347,6 +403,63 @@
     return li;
   }
 
+  /* ---------------------------------------------------------------------------
+   * Was kostet welche Teamgröße?
+   * -----------------------------------------------------------------------------
+   * Verglichen wird bei gleicher Arbeit (siehe vergleicheTeamgroessen). Die
+   * empfohlene Zeile ist hervorgehoben, die gewählte markiert — entschieden
+   * wird hier nichts, das bleibt am Tisch.
+   * ------------------------------------------------------------------------ */
+  function zeigeTeamvergleich(eingaben, ergebnis) {
+    if (!teamVergleich) return;
+
+    const zeilen = vergleicheTeamgroessen(eingaben);
+    const rat = empfehlePersonen(eingaben);
+    teamTabelle.replaceChildren();
+
+    zeilen.forEach(function (z) {
+      const tr = document.createElement('tr');
+      if (z.personen === rat.personen) tr.classList.add('empfohlen');
+      if (z.personen === ergebnis.personen) tr.classList.add('gewaehlt');
+      [
+        z.personen === 1 ? 'Allein' : z.personen + ' Personen',
+        formatStunden(z.ergebnis.dauerVorOrt),
+        formatZeitslotKurz(z.ergebnis.zeitslot),
+        // Ganze Euro: In einer Vergleichstabelle sind Cent Rauschen, und
+        // die Spalte passt sonst nicht aufs Handy.
+        formatEuro(z.ergebnis.kalkulationspreis),
+      ].forEach(function (wert) {
+        const td = document.createElement('td');
+        td.textContent = wert;
+        tr.append(td);
+      });
+      teamTabelle.append(tr);
+    });
+
+    /*
+     * Der Unterschied in Worten. Dass die zweite Person den Auftrag TEURER
+     * macht, ist kein Fehler: Es wird gemeinsam gefahren, und die Fahrzeit
+     * zählt für jeden. Wer das ändern will, setzt
+     * PREISE.transport.nurEinePersonFaehrt auf true — dann fährt einer,
+     * während der andere weiterräumt.
+     */
+    const allein = zeilen[0];
+    const zuZweit = zeilen[zeilen.length - 1];
+    if (allein && zuZweit && zuZweit.personen > allein.personen) {
+      const mehrkosten = zuZweit.ergebnis.kalkulationspreis - allein.ergebnis.kalkulationspreis;
+      const zeitgewinn = allein.ergebnis.dauerVorOrt - zuZweit.ergebnis.dauerVorOrt;
+      teamVergleichHinweis.textContent =
+        'Zu zweit: ' + formatStunden(zeitgewinn) + ' früher fertig, dafür ' +
+        formatEuroCent(Math.abs(mehrkosten)) +
+        (mehrkosten >= 0 ? ' teurer' : ' günstiger') +
+        '. Grund: Zum Wertstoffhof fahrt ihr gemeinsam, die Fahrzeit zählt für beide.';
+    } else {
+      teamVergleichHinweis.textContent = '';
+    }
+
+    teamVergleich.hidden = false;
+  }
+
   function zeigeAufschluesselung(ergebnis) {
     aufschluesselungListe.replaceChildren();
     ergebnis.positionen.forEach(function (pos) {
@@ -404,6 +517,7 @@
       document.getElementById('plan-fahrten-label').textContent = 'Fahrten zur Entsorgung';
     }
 
+    zeigeTeamvergleich(letzteEingaben, letztesErgebnis);
     zeigeAufschluesselung(letztesErgebnis);
 
     pdfFehler.hidden = true;
@@ -476,6 +590,11 @@
    * Ergebnis verstecken, sobald eine Eingabe geändert wird
    * (sonst steht dort eine Zahl, die nicht mehr zu den Feldern passt)
    * ------------------------------------------------------------------------ */
+  // Die Empfehlung hängt an fast jedem Feld (Menge, Etage, Aufzug, Dauer,
+  // Schwerlast, Personen) – deshalb bei jeder Änderung neu rechnen.
+  formular.addEventListener('input', aktualisiereTeamvorschlag);
+  formular.addEventListener('change', aktualisiereTeamvorschlag);
+
   formular.addEventListener('input', function () {
     if (!ergebnisBereich.hidden) {
       ergebnisBereich.hidden = true;
@@ -568,6 +687,11 @@
     setzeFeld('telefon', f.telefon);
 
     if (f.vermuellungsgrad) setzeRadio('vermuellungsgrad', f.vermuellungsgrad);
+    const schwerFeld = document.getElementById('schwerlast');
+    if (schwerFeld) {
+      schwerFeld.checked = f.schwerlast === true;
+      if (f.schwerlast) schwerFeld.classList.add('uebernommen');
+    }
     if (typeof f.aufzug === 'boolean') setzeRadio('aufzug', f.aufzug ? 'ja' : 'nein');
     if (f.gartenGroesse) setzeRadio('gartenGroesse', f.gartenGroesse);
     if (f.gartenZustand) setzeRadio('gartenZustand', f.gartenZustand);
@@ -592,6 +716,8 @@
     if (uebernommen) importBericht.append(uebernommen);
     if (pruefen) importBericht.append(pruefen);
     importBericht.hidden = false;
+
+    aktualisiereTeamvorschlag();
 
     // Ergebnis verwerfen, das Formular hat sich geändert
     ergebnisBereich.hidden = true;
@@ -719,6 +845,8 @@
   neuKnopf.addEventListener('click', function () {
     ergebnisBereich.hidden = true;
     letztesErgebnis = null;
+    if (teamVergleich) teamVergleich.hidden = true;
+    if (teamKasten) { teamKasten.hidden = true; teamKasten.replaceChildren(); }
     formular.reset();
     referenz = '';
     volumenSpanne = null;
