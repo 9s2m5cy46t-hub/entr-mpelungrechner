@@ -412,7 +412,8 @@ function leseRechnerDaten(mailtext) {
     if (!felder.volumen) {
       warnungen.push('Volumen des Grünschnitts steht nicht in der Mail – bitte ' +
         'schätzen (ein voller Anhänger sind etwa ' +
-        PREISE.transport.kapazitaetProFahrt + ' m³). Davon hängen die Fahrten ab.');
+        'etwa ' + PREISE.entsorgung.sperrmuellAlba.kubikmeterJeEinheit +
+        ' m³ je Abholeinheit). Davon hängt die Entsorgung ab.');
     }
   } else if (gruen === 'unbekannt') {
     warnungen.push('Unklar, ob der Grünschnitt mit soll – bitte nachfragen.');
@@ -619,8 +620,7 @@ function leseAnfrage(mailtext) {
    * Grünschnitt: dass er mitgenommen werden soll, steht in der Mail. WIE VIEL
    * es ist, steht dort nicht — aus "Hecke schneiden" folgt keine
    * Kubikmeterzahl. Das Volumen bleibt deshalb leer und wird angemahnt,
-   * statt geraten zu werden: davon hängen die Fahrten und damit ein guter
-   * Teil des Preises ab.
+   * statt geraten zu werden: davon hängt ab, wie viel entsorgt werden muss.
    */
   const gruenZeile = (ersteZeile('grünschnitt') || ersteZeile('grunschnitt') || '').toLowerCase();
   const gruenMit = /mitnehmen/.test(gruenZeile) ||
@@ -628,16 +628,18 @@ function leseAnfrage(mailtext) {
   if (gruenMit) {
     felder.abfallarten = (felder.abfallarten || []).concat(['gruenschnitt']);
     notizen.push('Grünschnitt wird mitgenommen');
-    const anhaenger = PREISE.transport.kapazitaetProFahrt + ' m³';
-    // Steht in der Mail überhaupt ein Volumen? Bei einer reinen
-    // Gartenanfrage nie – bei "Entrümpelung + Garten" gilt es dem Hausrat.
+    /*
+     * Steht in der Mail überhaupt ein Volumen? Bei einer reinen
+     * Gartenanfrage nie – bei "Entrümpelung + Garten" gilt es dem Hausrat.
+     * Gefahren wird nichts mehr selbst; gebraucht wird die Menge jetzt für
+     * die Zahl der Grünabfallsäcke oder die Größe des Containers.
+     */
     warnungen.push(hole('volumen').length || hole('menge').length
       ? 'Grünschnitt kommt dazu. Das Volumen aus der Mail gilt dem Hausrat – ' +
-          'bitte den Grünschnitt dazurechnen (ein voller Anhänger sind etwa ' +
-          anhaenger + ').'
+          'bitte den Grünschnitt getrennt schätzen und als Säcke oder ' +
+          'Container eintragen.'
       : 'Volumen des Grünschnitts steht nicht in der Mail – bitte schätzen ' +
-          '(ein voller Anhänger sind etwa ' + anhaenger + '). ' +
-          'Davon hängen die Fahrten ab.');
+          'und als Grünabfallsäcke oder Container eintragen.');
   }
 
   /* --- Größe: Wohnfläche oder Zimmer ------------------------------------- */

@@ -79,6 +79,10 @@ function eingabenAus(felder, extra = {}) {
       zone: felder.zone || "zone1",
       abfallarten: felder.abfallarten || [],
       zusatzkosten: 0,
+      // Vorbelegung wie im Formular: Der Kunde bestellt bei ALBA.
+      entsorgungsweg: "sperrmuell",
+      containerpreis: 0,
+      gruenabfallsaecke: 0,
       referenz: felder.referenz || "",
       adresse: felder.adresse || "",
       gartenArbeiten: felder.gartenArbeiten || [],
@@ -164,7 +168,13 @@ test("Fixture 1: Kopfzeile, Posten und Einheiten", () => {
 
   assert.equal(zeilen[0], "Entrümpelung / Entsorgung — Anfrage A-261027-TEST1 — Stöckheim");
   assert.ok(text.includes("- Entrümpelung nach Volumen: 32 m³"), text);
-  assert.ok(text.includes("- Helfer Arbeitszeit: 19 Std (2 Personen, Fahrzeit enthalten)"), text);
+  /*
+   * 32 m³ ÷ 5 m³ je Personenstunde = 6,4 Std., plus 0,5 Std. fürs Tragen
+   * ohne Aufzug = 6,9 Personenstunden, aufgerundet auf halbe Stunden: 7.
+   * Früher standen hier 19 Std., weil die acht Fahrten zum Wertstoffhof
+   * mitzählten – die gibt es nicht mehr.
+   */
+  assert.ok(text.includes("- Helfer Arbeitszeit: 7 Std (2 Personen)"), text);
   assert.ok(text.includes("- Trage- / Etagenzuschlag: 1 pausch. (3. Etage, ohne Aufzug)"), text);
   assert.ok(text.includes("- Elektrogroßgeräte fachgerecht entsorgen: ? Stk"), text);
   assert.ok(text.includes("- An- und Abfahrt: 1 pausch."), text);
@@ -187,12 +197,25 @@ test("Annahmen nennen die gerechnete Menge, nicht die gerundete", () => {
   assert.ok(text.includes("- Entrümpelung nach Volumen: 26 m³"), "Position rundet auf ganze m³");
 });
 
-test("Fahrten stehen als Hinweis, nicht als Container-Position", () => {
+test("Die Sperrmüllabholung ist ein Hinweis, keine Position von uns", () => {
+  /*
+   * Bestellt der Kunde selbst bei ALBA, legen wir nichts aus – also darf
+   * davon auch nichts im Angebot stehen. Vergessen soll er es trotzdem
+   * nicht, deshalb der Hinweis.
+   */
   const text = textZu("1-wohnung-gross.txt");
-  assert.ok(!text.includes("Container-Stellung"), "eigene Fahrten sind keine Containerstellung");
-  const hinweis = text.split("\n").find((z) => z.startsWith("Hinweis:") && z.includes("Fahrten"));
-  assert.ok(hinweis, "die Zahl der Fahrten gehört in einen Hinweis");
-  assert.ok(hinweis.includes("8 Fahrten"), hinweis);
+  assert.ok(!text.includes("Container-Stellung"), "wir stellen keinen Container");
+  const hinweis = text.split("\n").find((z) => z.startsWith("Hinweis:") && z.includes("ALBA"));
+  assert.ok(hinweis, "die Abholung gehört in einen Hinweis: " + text);
+  assert.ok(hinweis.includes("Keine Position von uns"), hinweis);
+});
+
+test("Beim Container steht der Preis in unserer Kalkulation", () => {
+  const text = textZu("1-wohnung-gross.txt", { entsorgungsweg: "container", containerpreis: 280 });
+  const hinweis = text.split("\n").find((z) => z.startsWith("Hinweis:") && z.includes("Container"));
+  assert.ok(hinweis, text);
+  assert.ok(hinweis.includes("in der Kalkulation enthalten"), hinweis);
+  assert.ok(!text.includes("ALBA"), "entweder das eine oder das andere");
 });
 
 test("Sondermüll erscheint, Elektro nur wenn angekreuzt", () => {

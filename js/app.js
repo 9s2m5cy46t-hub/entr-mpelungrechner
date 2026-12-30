@@ -87,6 +87,20 @@
     return (AUFTRAGSARTEN[art] || AUFTRAGSARTEN.entruempelung).modell;
   }
 
+  /*
+   * Das Preisfeld gehört nur zum Container-Weg. Bei der Sperrmüllabholung
+   * zahlt der Kunde direkt bei ALBA – dort gibt es für uns nichts
+   * einzutragen.
+   */
+  function zeigeContainerfeld() {
+    const feld = document.getElementById('feld-containerpreis');
+    if (!feld) return;
+    const gewaehlt = document.querySelector('input[name="entsorgungsweg"]:checked');
+    const container = gewaehlt && gewaehlt.value === 'container';
+    feld.hidden = !container;
+    if (!container) zeigeFehler('containerpreis', '');
+  }
+
   function zeigeKilometerfeld() {
     const brauchtKm = zoneAuswahl.value === 'zone4';
     feldKilometer.hidden = !brauchtKm;
@@ -190,8 +204,10 @@
     } else {
       titel = 'Mehr als nötig: ' + gewaehlt + ' gewählt, ' + rat.personen + ' würden reichen';
       klasse = 'bericht-warnung';
-      zeilen.push('Jede weitere Person fährt mit und kostet Fahrzeit – ' +
-        'das macht den Auftrag teurer, ohne ihn viel schneller zu machen.');
+      zeilen.push('Mehr Leute als nötig verteilen die Arbeit auf mehr ' +
+        'Schultern – unter der Mindestzeit von ' +
+        formatStunden(PREISE.mindeststundenProPerson) + ' je Person wird ' +
+        'der Auftrag dadurch teurer.');
     }
 
     rat.warnungen.forEach(function (w) { zeilen.push(w); });
@@ -307,6 +323,9 @@
       volumenMin: volumenSpanne ? volumenSpanne.min : 0,
       volumenMax: volumenSpanne ? volumenSpanne.max : 0,
       schwerlast: daten.get('schwerlast') === 'ja',
+      entsorgungsweg: daten.get('entsorgungsweg') || 'keine',
+      containerpreis: Number(daten.get('containerpreis')) || 0,
+      gruenabfallsaecke: Number(daten.get('gruenabfallsaecke')) || 0,
       zone: daten.get('zone'),
       kilometer: Number(daten.get('kilometer')) || 0,
       abfallarten: daten.getAll('abfallarten'),
@@ -410,6 +429,22 @@
    * empfohlene Zeile ist hervorgehoben, die gewählte markiert — entschieden
    * wird hier nichts, das bleibt am Tisch.
    * ------------------------------------------------------------------------ */
+  /*
+   * Was beim Rechnen aufgefallen ist – etwa ein Container ohne Preis.
+   * Steht im Ergebnis, nicht im PDF: Das sind unsere Fragen, nicht die des
+   * Kunden.
+   */
+  function zeigeRechenhinweise(ergebnis) {
+    const kasten = document.getElementById('rechen-hinweise');
+    if (!kasten) return;
+    kasten.replaceChildren();
+    const block = ergebnis.hinweise.length
+      ? berichtAbschnitt('Bitte prüfen', ergebnis.hinweise, 'bericht-warnung')
+      : null;
+    if (block) kasten.append(block);
+    kasten.hidden = !block;
+  }
+
   function zeigeTeamvergleich(eingaben, ergebnis) {
     if (!teamVergleich) return;
 
@@ -437,11 +472,11 @@
     });
 
     /*
-     * Der Unterschied in Worten. Dass die zweite Person den Auftrag TEURER
-     * macht, ist kein Fehler: Es wird gemeinsam gefahren, und die Fahrzeit
-     * zählt für jeden. Wer das ändern will, setzt
-     * PREISE.transport.nurEinePersonFaehrt auf true — dann fährt einer,
-     * während der andere weiterräumt.
+     * Der Unterschied in Worten. Ohne eigenes Fahrzeug gibt es keine
+     * Fahrzeit mehr, die doppelt zählt: Die zweite Person teilt die Arbeit
+     * und macht den Auftrag damit nicht teurer – nur schneller. Greift die
+     * Mindestzeit, kann sie den Preis allerdings anheben, weil sie je
+     * Person gilt.
      */
     const allein = zeilen[0];
     const zuZweit = zeilen[zeilen.length - 1];
@@ -452,7 +487,7 @@
         'Zu zweit: ' + formatStunden(zeitgewinn) + ' früher fertig, dafür ' +
         formatEuroCent(Math.abs(mehrkosten)) +
         (mehrkosten >= 0 ? ' teurer' : ' günstiger') +
-        '. Grund: Zum Wertstoffhof fahrt ihr gemeinsam, die Fahrzeit zählt für beide.';
+        '.';
     } else {
       teamVergleichHinweis.textContent = '';
     }
@@ -506,17 +541,22 @@
     }
 
     planSlot.textContent = letztesErgebnis.zeitslotText;
-    if (letztesErgebnis.fahrten > 0) {
-      planFahrten.textContent = letztesErgebnis.fahrten + ' \u00d7 (' +
-        formatStunden(PREISE.transport.stundenProFahrt) + ')';
-      document.getElementById('plan-fahrten-label').textContent =
-        'Fahrten für ' + formatVolumen(letztesErgebnis.volumen) +
-        ' (' + letztesErgebnis.volumenHerkunft + ')';
-    } else {
-      planFahrten.textContent = 'keine';
-      document.getElementById('plan-fahrten-label').textContent = 'Fahrten zur Entsorgung';
-    }
+    /*
+     * Wo der Abfall hingeht, statt der früheren Fahrtenzahl: Gefahren wird
+     * nichts mehr selbst.
+     */
+    const wege = {
+      sperrmuell: 'Kunde bestellt bei ALBA',
+      container: 'Container',
+      keine: 'nichts zu entsorgen',
+    };
+    document.getElementById('plan-fahrten-label').textContent =
+      letztesErgebnis.volumen > 0
+        ? 'Entsorgung von ' + formatVolumen(letztesErgebnis.volumen)
+        : 'Entsorgung';
+    planFahrten.textContent = wege[letztesErgebnis.entsorgungsweg] || '\u2013';
 
+    zeigeRechenhinweise(letztesErgebnis);
     zeigeTeamvergleich(letzteEingaben, letztesErgebnis);
     zeigeAufschluesselung(letztesErgebnis);
 
@@ -532,6 +572,8 @@
    * ------------------------------------------------------------------------ */
   zoneAuswahl.addEventListener('change', function () {
     zeigeKilometerfeld();
+  zeigeContainerfeld();
+    zeigeContainerfeld();
     ergebnisBereich.hidden = true;
     letztesErgebnis = null;
   });
@@ -594,6 +636,7 @@
   // Schwerlast, Personen) – deshalb bei jeder Änderung neu rechnen.
   formular.addEventListener('input', aktualisiereTeamvorschlag);
   formular.addEventListener('change', aktualisiereTeamvorschlag);
+  formular.addEventListener('change', zeigeContainerfeld);
 
   formular.addEventListener('input', function () {
     if (!ergebnisBereich.hidden) {
@@ -674,6 +717,7 @@
       zoneAuswahl.classList.add('uebernommen');
     }
     zeigeKilometerfeld();
+    zeigeContainerfeld();
 
     setzeFeld('wohnflaeche', f.wohnflaeche);
     setzeFeld('zimmer', f.zimmer);
@@ -864,6 +908,7 @@
     letzterVorschlag = null;
     zeigePassendeFelder();
     zeigeKilometerfeld();
+    zeigeContainerfeld();
     window.scrollTo({ top: 0, behavior: 'smooth' });
     artAuswahl.focus();
   });
@@ -871,4 +916,5 @@
   // Startzustand herstellen
   zeigePassendeFelder();
   zeigeKilometerfeld();
+  zeigeContainerfeld();
 })();

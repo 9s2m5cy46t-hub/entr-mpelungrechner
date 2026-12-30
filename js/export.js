@@ -50,15 +50,12 @@ const BLITZANGEBOT_POSITIONEN = {
 /* -----------------------------------------------------------------------------
  * Wofür es bewusst KEINE Position gibt
  * -----------------------------------------------------------------------------
- * Die Fahrten zum Wertstoffhof fährt dieser Betrieb mit eigenem Anhänger. Im
- * Preisbuch gibt es nur „Container-Stellung und Abfuhr" (Stk) — das ist etwas
- * anderes: ein gestellter Container, den ein Entsorger abholt. Diese Position
- * für eigene Fahrten zu nehmen, hieße dem Kunden eine Leistung anzubieten,
- * die niemand erbringt. Die Fahrzeit steckt ohnehin schon in der
- * Helfer-Arbeitszeit; die Zahl der Fahrten steht als Hinweis dabei.
+ * Die Zahl der Personen. Sie ist keine Leistung, sondern eine Annahme hinter
+ * der Arbeitszeit, und steht deshalb dort.
  *
- * Ebenso ohne Position: die Zahl der Personen. Sie ist keine Leistung,
- * sondern eine Annahme hinter der Arbeitszeit, und steht deshalb dort.
+ * Die Sperrmüllabholung, wenn der Kunde sie selbst bei ALBA bestellt: Was
+ * wir nicht auslegen, dürfen wir nicht berechnen. Sie steht als Hinweis
+ * dabei, damit beim Angebot niemand vergisst, sie zu erwähnen.
  * -------------------------------------------------------------------------- */
 
 /** Formatiert eine Menge deutsch, ohne Nachkommastellen bei ganzen Zahlen. */
@@ -136,7 +133,7 @@ function baueBlitzangebotText(eingaben, ergebnis) {
     if (ergebnis.personenstunden > 0) {
       zeilen.push(posten(P.arbeitszeit,
         mengeText(aufHalbeStundenAufrunden(ergebnis.personenstunden)),
-        ergebnis.personen + ' Personen, Fahrzeit enthalten'));
+        ergebnis.personen + ' Personen'));
     }
 
     // Trage- und Etagenzuschlag nur, wenn er auch berechnet wurde.
@@ -156,13 +153,21 @@ function baueBlitzangebotText(eingaben, ergebnis) {
     }
 
     zeilen.push(posten(P.anfahrt, '1', zonenText));
+  }
 
-    // Eigene Fahrten: ohne Position im Preisbuch, siehe Kommentar oben.
-    if (ergebnis.fahrten > 0) {
-      hinweise.push(ergebnis.fahrten + ' Fahrten zum Wertstoffhof mit eigenem ' +
-        'Anhänger. Dafür gibt es im Preisbuch keine Position – die Fahrzeit ' +
-        'steckt in der Arbeitszeit, die Gebühren sind nicht enthalten.');
-    }
+  /*
+   * Entsorgung – gilt für beide Auftragsarten. Beim Container steht sein
+   * Preis schon in unserer Kalkulation und gehört ins Angebot; bestellt der
+   * Kunde selbst bei ALBA, ist es keine Position von uns, sondern ein
+   * Hinweis.
+   */
+  if (ergebnis.entsorgungsweg === 'container') {
+    hinweise.push('Container ist in der Kalkulation enthalten – im ' +
+      'Preisbuch als eigene Position führen, falls dort eine dafür steht.');
+  } else if (ergebnis.entsorgungsweg === 'sperrmuell') {
+    hinweise.push('Sperrmüllabholung bestellt der Kunde selbst bei ALBA. ' +
+      'Keine Position von uns – im Angebot aber erwähnen, damit er es ' +
+      'nicht vergisst.');
   }
 
   /* --- Annahmen --------------------------------------------------------- */

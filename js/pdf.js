@@ -9,7 +9,7 @@
  * Firmendaten — hier anpassen, falls sich Kontaktdaten ändern
  * -------------------------------------------------------------------------- */
 const FIRMA = {
-  name: 'Just & Luis Entrümpelung',
+  name: 'Klar Schiff',
   ort: 'Braunschweig-Stöckheim',
   telefon: '0179 7499007',
 };
@@ -275,6 +275,19 @@ function erstellePDF(eingaben, ergebnis) {
     formatZahl(ergebnis.spanneBis) + ' EUR (VB)';
   doc.text(pdfSicher(preisZeile), links + 6, y + 13.5);
   y += 26;
+
+  /*
+   * Hinweise AN DEN KUNDEN: Dinge, die er selbst veranlassen muss – zurzeit
+   * die Sperrmüllabholung bei ALBA. Sie stehen vor dem Steuerhinweis, weil
+   * sie eine Handlung von ihm verlangen.
+   */
+  if (ergebnis.kundenhinweise && ergebnis.kundenhinweise.length) {
+    ergebnis.kundenhinweise.forEach(function (h) {
+      absatz(h);
+      y += 1;
+    });
+    y += 2;
+  }
 
   // Umsatzsteuer-Hinweis je nach Einstellung in pricing.js
   if (PREISE.umsatzsteuer.kleinunternehmer) {

@@ -31,22 +31,29 @@ test("Fixture 1 im Formular: 2 Personen, Handrechnung stimmt", () => {
   assert.equal(seite.feld("etage").value, "3");
   assert.equal(seite.feld("volumen").value, "32");
   const r = ergebnis(seite);
-  assert.equal(r.richtwert, "1.353,20 €");
-  assert.equal(r.spanne, "ca. 1.010–1.790 € VB");
+  // 32 m³ × 7,00 € = 224,00 €; 3. Etage ohne Aufzug +45 % = 324,80 €.
+  // Keine Grundpauschale, keine Fahrten, Zone 1 kostet nichts.
+  assert.equal(r.richtwert, "324,80 €");
+  // Spanne aus 22–42 m³: 22 × 7 × 1,45 = 223,30 -> 220; 42 × 7 × 1,45 = 426,30 -> 430
+  assert.equal(r.spanne, "ca. 220–430 € VB");
 });
 
 test("ALLEIN kommt als 1 Person im Formular an, nicht als Vorbelegung 2", () => {
   const seite = importiert("2-wohnung-mittel.txt");
   assert.equal(seite.feld("personen").value, "1");
-  assert.equal(ergebnis(seite).richtwert, "512,60 €", "80 + 147 + 68,10 Etage + 157,50 Fahrzeit + 60");
+  // 14 m³ × 7,00 € = 98,00 €; 2. Etage ohne Aufzug +30 % = 127,40 €.
+  // Mindestzeit greift nicht: allein wären das 2 Std. × 35 € = 70 € < 98 €.
+  assert.equal(ergebnis(seite).richtwert, "127,40 €");
 
   const alt = importiert("5-alte-mail-ohne-bereich.txt");
   assert.equal(alt.feld("personen").value, "1");
-  assert.equal(ergebnis(alt).richtwert, "358,63 €");
+  // 11 m³ × 7,00 € = 77,00 €, Erdgeschoss, Zone 1 – sonst nichts.
+  assert.equal(ergebnis(alt).richtwert, "77,00 €");
 });
 
 test("Fixture 3 rechnet ohne Fläche und Zimmer", () => {
-  assert.equal(ergebnis(importiert("3-haus-ohne-zimmer.txt")).richtwert, "1.109,00 €");
+  // 25,5 m³ × 7,00 € = 178,50 € + 60 € Sondermüll + 45 € Zone 3 = 283,50 €
+  assert.equal(ergebnis(importiert("3-haus-ohne-zimmer.txt")).richtwert, "283,50 €");
 });
 
 test("Die Spannen-Zeile nennt die Herkunft richtig", () => {
@@ -57,7 +64,8 @@ test("Die Spannen-Zeile nennt die Herkunft richtig", () => {
   seite.feld("volumen").ausloesen("input");
   const vonHand = ergebnis(seite);
   assert.ok(vonHand.spannenZeile.includes("±20 %"), "von Hand geändert: Spanne verworfen");
-  assert.equal(vonHand.spanne, "ca. 1.060–1.590 € VB");
+  // 30 m³ × 7,00 € × 1,45 = 304,50 €; ±20 % ergibt 243,60 und 365,40
+  assert.equal(vonHand.spanne, "ca. 240–370 € VB");
 });
 
 test("Eine zweite Mail erbt nichts von der ersten", () => {
@@ -76,7 +84,7 @@ test("Eine zweite Mail erbt nichts von der ersten", () => {
 test("Block-Mail füllt auch die Kundendaten", () => {
   const seite = importiert("6-rechner-daten.txt");
   assert.equal(seite.feld("kundenname").value, "Beispielperson Sechs");
-  assert.equal(ergebnis(seite).richtwert, "1.353,20 €");
+  assert.equal(ergebnis(seite).richtwert, "324,80 €");
 });
 
 test("Garten: das Formular nennt die fehlenden Zeitwerte auch ohne Auswahl", () => {
