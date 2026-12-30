@@ -67,8 +67,18 @@ function alsEingaben(felder, extra = {}) {
 
 test("Konstanten werden abgeleitet, nicht frei gesetzt", () => {
   const e = G.PREISE.entruempelung;
-  assert.equal(e.preisProKubikmeter, e.proQuadratmeter / e.kubikmeterProQuadratmeter);
-  assert.equal(e.preisProKubikmeter, 10.5, "3,50 € je m² ÷ 0,333 m³ je m² = 10,50 € je m³");
+  // 35 € je Personenstunde ÷ 5 m³ je Personenstunde = 7,00 € je m³
+  assert.equal(
+    e.preisProKubikmeter,
+    G.PREISE.stundensaetze.entruempelung / e.kubikmeterProPersonenstunde,
+  );
+  assert.equal(e.preisProKubikmeter, 7, "35 € je Std. ÷ 5 m³ je Std. = 7,00 € je m³");
+
+  // 35 € je Personenstunde ÷ 15 m² je Stunde = 2,33 € je m²
+  assert.equal(
+    e.proQuadratmeter,
+    G.PREISE.stundensaetze.entruempelung / e.quadratmeterProStunde,
+  );
   assert.equal(e.kubikmeterProPersonenstunde, e.quadratmeterProStunde * e.kubikmeterProQuadratmeter);
   assert.equal(e.kubikmeterProPersonenstunde, 5, "15 m² je Stunde × 0,333 m³ je m² = 5 m³");
 });
@@ -81,8 +91,9 @@ test("Kontrollrechnung: 60 m² und 20 m³ ergeben dieselbe Arbeit und Zeit", () 
   const ueberFlaeche = G.berechnePreis({ ...basis, wohnflaeche: 60 });
   const ueberVolumen = G.berechnePreis({ ...basis, wohnflaeche: 0, volumen: 20 });
 
-  assert.equal(arbeitsanteil(ueberFlaeche), 290, "Flächenweg: 80 € + 60 × 3,50 €");
-  assert.equal(arbeitsanteil(ueberVolumen), 290, "Volumenweg: 80 € + 20 × 10,50 €");
+  // Keine Grundpauschale mehr; 60 m² × 2,33 € = 140 €, 20 m³ × 7 € = 140 €
+  assert.equal(arbeitsanteil(ueberFlaeche), 140, "Flächenweg: 60 × 2,33 €");
+  assert.equal(arbeitsanteil(ueberVolumen), 140, "Volumenweg: 20 × 7,00 €");
   assert.equal(ueberFlaeche.arbeitsstunden, 4);
   assert.equal(ueberVolumen.arbeitsstunden, 4);
 });
@@ -100,13 +111,13 @@ test("Volumenweg rechnet den Vermüllungsgrad nicht ein zweites Mal", () => {
   );
 });
 
-test("Posten heißt „Räumvolumen (X m³ × 10,50 €)“", () => {
+test("Posten heißt „Räumvolumen (X m³ × 7,00 €)“", () => {
   const r = G.berechnePreis({
     auftragsart: "entruempelung", wohnflaeche: 0, volumen: 32, vermuellungsgrad: "leicht",
     etage: "eg", aufzug: true, personen: 1, zone: "zone1", abfallarten: [], kellerabteil: false,
   });
   assert.ok(
-    r.positionen.some((p) => p.label === "Räumvolumen (32 m³ × 10,50 €)"),
+    r.positionen.some((p) => p.label === "Räumvolumen (32 m³ × 7,00 €)"),
     "gefunden: " + r.positionen.map((p) => p.label).join(" | "),
   );
 });
@@ -173,19 +184,20 @@ test("Fixture 1: Richtwert und Spanne wie von Hand gerechnet", () => {
 
   /*
    * Von Hand, bei Mitte 32 m³, 2 Personen, Zone 1, 3. Etage ohne Aufzug:
-   *   Grundpauschale                          80,00
-   *   Räumvolumen 32 × 10,50                 336,00
-   *   Fahrzeit 8 Fahrten × 0,75 × 2 × 52,50  630,00
-   *   Anlieferung 8 × 15,00                  120,00
-   *   Etagenaufschlag 45 % auf (80 + 336)    187,20
+   *   Räumvolumen 32 × 7,00                  224,00
+   *   Etagenaufschlag 45 % auf 224,00        100,80
    *                                        ---------
-   *                                        1.353,20
+   *                                          324,80
+   *
+   * Keine Grundpauschale (0 €), keine Fahrten mehr, Zone 1 kostet nichts.
+   * Spanne aus der Mengenangabe 22–42 m³:
+   *   bei 22 m³: 154,00 × 1,45 = 223,30 -> gerundet 220
+   *   bei 42 m³: 294,00 × 1,45 = 426,30 -> gerundet 430
    */
-  assert.equal(r.fahrten, 8);
-  assert.equal(r.kalkulationspreis, 1353.2);
+  assert.equal(r.kalkulationspreis, 324.8);
   assert.equal(r.spanneHerkunft, "volumenspanne");
-  assert.equal(r.spanneVon, 1010, "Preis bei 22 m³, auf 10 € gerundet");
-  assert.equal(r.spanneBis, 1790, "Preis bei 42 m³, auf 10 € gerundet");
+  assert.equal(r.spanneVon, 220, "Preis bei 22 m³, auf 10 € gerundet");
+  assert.equal(r.spanneBis, 430, "Preis bei 42 m³, auf 10 € gerundet");
   assert.ok(
     r.kalkulationspreis > r.spanneVon && r.kalkulationspreis < r.spanneBis,
     "Richtwert ist die Mitte, nicht die Obergrenze",
@@ -216,8 +228,10 @@ test("Fixture 3: Haus ohne Zimmer – die Arbeit ist NICHT null", () => {
 
   const r = G.berechnePreis(alsEingaben(felder));
   const arbeit = arbeitsanteil(r);
-  assert.ok(arbeit > G.PREISE.grundpauschale, "nicht nur die Grundpauschale: " + arbeit);
-  assert.equal(arbeit, 80 + 25.5 * 10.5, "80 € + 25,5 m³ × 10,50 €");
+  // 25,5 m³ × 7,00 € = 178,50 €. Ohne den Volumenweg stünden hier 0 €,
+  // weil es keine Grundpauschale mehr gibt.
+  assert.ok(arbeit > 0, "ohne Volumen wäre die Arbeit null: " + arbeit);
+  assert.equal(arbeit, 178.5, "25,5 m³ × 7,00 €");
   assert.ok(r.arbeitsstunden > 0, "ohne Stunden keine Zeitplanung");
 
   assert.ok(warnungen.some((w) => w.includes("Verwertbares")), "„noch gut“ muss auffallen");

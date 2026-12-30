@@ -14,7 +14,7 @@
 
 <header class="kopf">
   <div class="inhalt">
-    <p class="kopf-firma">Intern · Just &amp; Luis</p>
+    <p class="kopf-firma">Intern · Klar Schiff</p>
     <h1>Auftrags&shy;rechner</h1>
     <p class="kopf-text">
       Auftrag kalkulieren, Zeit planen und als PDF für den Kunden
@@ -452,11 +452,66 @@
       </div>
 
       <div class="feld">
-        <span class="label-block">Was muss entsorgt werden?</span>
+        <span class="label-block">Wie geht der Abfall weg?</span>
         <p class="hinweis">
-          Mehrfachauswahl. Die Fahrten zum Hof rechnet das Werkzeug über
-          das Volumen – hier geht es nur um Arten, die extra kosten oder
-          im PDF stehen sollen.
+          Es gibt kein eigenes Fahrzeug und keinen Zugang zum Wertstoffhof –
+          also entweder der Kunde bestellt bei ALBA, oder wir stellen einen
+          Container.
+        </p>
+        <div class="auswahl-liste">
+          <label class="auswahl">
+            <input type="radio" name="entsorgungsweg" value="sperrmuell" checked>
+            <span class="auswahl-inhalt">
+              <span class="auswahl-titel">Sperrmüllabholung durch den Kunden</span>
+              <span class="auswahl-text">
+                Der Kunde bestellt bei ALBA (20 € je angefangene 5 m³) und
+                zahlt dort. Kostet uns nichts; wir tragen nur an die Straße.
+                Steht als Hinweis im PDF.
+              </span>
+            </span>
+          </label>
+          <label class="auswahl">
+            <input type="radio" name="entsorgungsweg" value="container">
+            <span class="auswahl-inhalt">
+              <span class="auswahl-titel">Container</span>
+              <span class="auswahl-text">
+                Wir bestellen. Preis unten eintragen, dazu kommen 10 % fürs
+                Organisieren.
+              </span>
+            </span>
+          </label>
+          <label class="auswahl">
+            <input type="radio" name="entsorgungsweg" value="keine">
+            <span class="auswahl-inhalt">
+              <span class="auswahl-titel">Nichts zu entsorgen</span>
+              <span class="auswahl-text">Bleibt alles beim Kunden.</span>
+            </span>
+          </label>
+        </div>
+      </div>
+
+      <div class="feld" id="feld-containerpreis" hidden>
+        <label for="containerpreis">Containerpreis in €</label>
+        <p class="hinweis">
+          Was der Entsorger verlangt – hängt an Größe, Abfallart und
+          Standzeit. Beim Entsorger erfragen, nicht schätzen.
+        </p>
+        <input type="number" id="containerpreis" name="containerpreis"
+               inputmode="numeric" min="0" max="5000" step="10" placeholder="z. B. 280">
+        <p class="fehler" data-fehler-fuer="containerpreis" hidden></p>
+      </div>
+
+      <div class="feld">
+        <label for="gruenabfallsaecke">Grünabfallsäcke (Stück)</label>
+        <p class="hinweis">5 € je Sack – leer lassen, wenn keine anfallen</p>
+        <input type="number" id="gruenabfallsaecke" name="gruenabfallsaecke"
+               inputmode="numeric" min="0" max="200" step="1" placeholder="z. B. 4">
+      </div>
+
+      <div class="feld">
+        <span class="label-block">Was fällt an?</span>
+        <p class="hinweis">
+          Nur zur Einordnung und fürs PDF – die Entsorgungskosten stehen oben.
         </p>
         <div class="auswahl-liste">
           <label class="auswahl">
@@ -569,6 +624,8 @@
       <li><span>Zeitslot im Kalender</span><span id="plan-slot">–</span></li>
       <li><span id="plan-fahrten-label">Fahrten zur Entsorgung</span><span id="plan-fahrten">–</span></li>
     </ul>
+
+    <div id="rechen-hinweise" hidden aria-live="polite"></div>
 
     <div id="team-vergleich" class="team-vergleich" hidden>
       <p class="preis-label">Allein oder zu zweit?</p>

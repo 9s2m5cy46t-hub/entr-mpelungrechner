@@ -1,6 +1,6 @@
 # Auftragsrechner
 
-**Internes** Kalkulationswerkzeug für **Just & Luis**, Braunschweig-Stöckheim.
+**Internes** Kalkulationswerkzeug für **Klar Schiff**, Braunschweig-Stöckheim.
 Gedacht für Just und Luis, nicht für Kunden.
 
 Deckt alle Aufträge im Bau- und Entrümpelungsbereich ab: Auftragsart wählen,
@@ -16,12 +16,18 @@ Diese Annahmen stecken in den Zahlen. Ändert sich eine davon, muss
 | Grundlage | Wert | Wirkt auf |
 |---|---|---|
 | Standort | Kleiststraße, Braunschweig-Stöckheim | Anfahrtszonen |
+| Team | 3 Personen: Just, Luis, Fabio | Arbeitskraft-Empfehlung |
 | Umsatzsteuer | Kleinunternehmer, § 19 UStG | Preise sind Endpreise, PDF-Hinweis |
-| Fahrzeug | Pkw mit Anhänger, ca. 4 m³ pro Fahrt | Anzahl Fahrten |
-| Entsorgung | selbst zum Wertstoffhof, 15 € pro Anlieferung | Entsorgungskosten |
-| Fahrtdauer | 45 Min pro Fahrt inkl. Abladen | Arbeitszeit und Preis |
-| Müllmenge | 20 m³ aus 60 m² bei leichtem Füllgrad | Volumen und Fahrten |
-| Mindestpreis | keiner | – |
+| Stundensatz | 35 € je Person und Stunde | Entrümpelung, Abbruch, Sonstiges |
+| Stundensatz Garten | 28 € je Person und Stunde | nur Gartenarbeiten |
+| Grundpauschale | keine (0 €) | – |
+| Mindestzeit | 2 Std. je eingesetzter Person | kleine Aufträge |
+| **Fahrzeug** | **keines** | kein Transport in der Kalkulation |
+| **Wertstoffhof** | **kein Zugang** (nur Privatanlieferer) | Entsorgung läuft über ALBA oder Container |
+| Entsorgung A | Sperrmüllabholung, der Kunde bestellt bei ALBA (20 € je 5 m³) | kostet uns nichts, nur PDF-Hinweis |
+| Entsorgung B | Container, Preis von Hand + 10 % Organisation | eigene Position |
+| Grünabfallsäcke | 5 € je Stück | eigene Position |
+| Müllmenge | 20 m³ aus 60 m² bei leichtem Füllgrad | geschätztes Volumen |
 
 **Kein Backend, keine Datenbank, kein Build-Prozess.** Reines
 HTML/CSS/JavaScript – läuft direkt über GitHub Pages. Alle Berechnungen und die
@@ -212,16 +218,15 @@ von Hand übernehmen.
 Entrümpelung / Entsorgung — Anfrage A-261027-TEST1 — Stöckheim
 
 - Entrümpelung nach Volumen: 32 m³
-- Helfer Arbeitszeit: 19 Std (2 Personen, Fahrzeit enthalten)
+- Helfer Arbeitszeit: 7 Std (2 Personen)
 - Trage- / Etagenzuschlag: 1 pausch. (3. Etage, ohne Aufzug)
 - Elektrogroßgeräte fachgerecht entsorgen: ? Stk (Anzahl beim Termin zählen)
 - An- und Abfahrt: 1 pausch. (Stöckheim und direkte Nachbarschaft)
 
 Annahmen: Mengenangabe der Anfrage 22–42 m³, gerechnet mit 32 m³;
 Füllgrad Stark; 2 Personen; Mengen vor der Besichtigung geschätzt.
-Hinweis: 8 Fahrten zum Wertstoffhof mit eigenem Anhänger. Dafür gibt es im
-Preisbuch keine Position – die Fahrzeit steckt in der Arbeitszeit, die
-Gebühren sind nicht enthalten.
+Hinweis: Sperrmüllabholung bestellt der Kunde selbst bei ALBA. Keine Position
+von uns – im Angebot aber erwähnen, damit er es nicht vergisst.
 ```
 
 **Keine Preise.** Weder Richtwert noch Kundenspanne, weder Stundensatz noch
@@ -240,11 +245,9 @@ beide auseinanderlaufen.
 
 **Was keine Position hat, wird nicht gebogen.** Zwei Fälle:
 
-- **Die Fahrten zum Wertstoffhof.** Im Preisbuch gibt es nur
-  „Container-Stellung und Abfuhr" (Stk) – das ist etwas anderes: ein
-  gestellter Container, den ein Entsorger abholt. Diese Position für eigene
-  Anhängerfahrten zu nehmen, hieße eine Leistung anzubieten, die niemand
-  erbringt. Die Zahl der Fahrten steht deshalb als „Hinweis:" dabei.
+- **Die Sperrmüllabholung bei ALBA.** Bestellt und bezahlt der Kunde selbst,
+  also legen wir nichts aus und dürfen nichts berechnen. Sie steht als
+  „Hinweis:" dabei, damit sie im Angebot nicht untergeht.
 - **Die Zahl der Personen.** Keine Leistung, sondern eine Annahme hinter der
   Arbeitszeit – steht entsprechend dort und in den Annahmen.
 
@@ -252,8 +255,8 @@ beide auseinanderlaufen.
 
 - **Elektrogroßgeräte stehen mit „?"** – die Einheit ist Stück, die Anfrage
   nennt aber nie eine Zahl. Beim Termin zählen und im Angebot eintragen.
-- **Die Entsorgungsgebühren sind nicht enthalten.** In der Arbeitszeit steckt
-  die Fahrzeit, nicht das, was der Hof je Anlieferung nimmt.
+- **Beim Weg über ALBA sind die Entsorgungskosten nicht enthalten** – die
+  zahlt der Kunde direkt. Beim Container stehen sie in der Kalkulation.
 - **Bei Gartenaufträgen fehlt die Arbeitszeit**, solange keine Dauer
   eingetragen ist. Statt 0 Std. steht dann ein Hinweis.
 
@@ -341,16 +344,32 @@ const PREISE = {
 };
 ```
 
-### Warum 52,50 € pro Stunde
+### Die Stundensätze und was daran hängt
 
-Dieser Satz steckt bereits in der Entrümpelungs-Formel: 3,50 € pro m² bei
-1 Stunde Aufwand je 15 m² sind 3,50 × 15 = **52,50 € pro Personenstunde**,
-unabhängig von der Fläche. Bau- und Abbruchaufträge rechnen deshalb mit
-demselben Satz – so driften die Auftragsarten preislich nicht auseinander.
+| Auftragsart | Satz je Person und Stunde |
+|---|---|
+| Entrümpelung | 35 € |
+| Abbruch / Rückbau | 35 € |
+| Sonstiges | 35 € |
+| **Gartenarbeiten** | **28 €** |
+| Bau / Montage | 35 € – **noch nicht festgelegt**, siehe unten |
 
-Wer `stundensatzProPerson` ändert, sollte `entruempelung.proQuadratmeter`
-mit anpassen (Stundensatz ÷ 15), sonst kostet dieselbe Arbeit je nach
-gewählter Auftragsart unterschiedlich viel.
+Gartenarbeiten haben seit Dezember 2026 einen **eigenen, niedrigeren Satz**.
+Früher stand hier der Grundsatz, es dürfe keinen eigenen Garten-Satz geben,
+damit dieselbe Arbeit nicht je nach gewählter Auftragsart unterschiedlich
+kostet. Das gilt nicht mehr: Gartenarbeit ist körperlich leichter und wird am
+Markt niedriger bezahlt. Der Unterschied ist gewollt.
+
+**Die Entrümpelungs-Formel wird daraus abgeleitet**, nicht getrennt gepflegt:
+
+```
+proQuadratmeter            = 35 € ÷ 15 m² je Stunde      = 2,33 € je m²
+kubikmeterProPersonenstunde = 15 m² × 0,333 m³ je m²     = 5 m³ je Std.
+preisProKubikmeter         = 35 € ÷ 5 m³ je Std.         = 7,00 € je m³
+```
+
+Damit kostet eine Personenstunde in jedem Weg exakt 35 €. Wer den Satz
+ändert, muss sonst nichts anfassen.
 
 ### Rechenwege im Detail
 
@@ -358,10 +377,11 @@ gewählter Auftragsart unterschiedlich viel.
 
 Liegt ein **Volumen** vor (aus der Anfrage oder selbst eingetragen):
 
-1. `Grundpauschale + Volumen × 10,50 € je m³`
-2. `+ Kellerabteil`, dazu als Nebenkosten Fahrten, Anfahrtszone, Zusatzkosten
+1. `Volumen × 7,00 € je m³` (keine Grundpauschale mehr)
+2. `+ Kellerabteil`, dazu als Nebenkosten Container bzw. Grünabfallsäcke, Anfahrtszone, Zusatzkosten
 3. Falls kein Aufzug: `× (1 + Etagen über EG × 15 %)` auf die Arbeit vor Ort
 4. Arbeitszeit: `Volumen ÷ 5 m³ je Personenstunde`, plus 0,5 Std. ohne Aufzug
+5. Mindestens 2 Std. je eingesetzter Person
 
 Der **Vermüllungsgrad wird hier nicht noch einmal aufgeschlagen**. Wer 30 m³
 nennt, hat den vollen Schrank schon mitgezählt; ihn zusätzlich zu
@@ -369,7 +389,7 @@ multiplizieren hieße, dieselbe Menge zweimal zu berechnen.
 
 Ohne Volumen gilt unverändert der **Flächenweg**:
 
-1. `Grundpauschale + Wohnfläche × 3,50 € je m²`
+1. `Wohnfläche × 2,33 € je m²`
 2. `× Vermüllungs-Multiplikator` (auf Pauschale und Flächenanteil)
 3. `+ Kellerabteil`, dazu dieselben Nebenkosten
 4. Falls kein Aufzug: derselbe Etagenaufschlag
@@ -434,42 +454,61 @@ Gemessen von der Kleiststraße aus:
 | Zone | Gebiet | Zuschlag |
 |---|---|---|
 | 1 | Stöckheim, Melverode, Leiferde, Rüningen | 0 € |
-| 2 | Braunschweig, übriges Stadtgebiet | 20 € |
+| 2 | Braunschweig, übriges Stadtgebiet | **0 €** |
 | 3 | Umland bis ca. 25 km (Wolfenbüttel, Vechelde, Cremlingen, SZ-Lebenstedt) | 45 € |
 | 4 | weiter als 25 km | 45 € + 0,60 € je km über 25, Hin- und Rückfahrt |
 
-### Transport und Entsorgung
+Braunschweig und Wolfenbüttel kosten nichts extra – das ist das eigene
+Einzugsgebiet, und ein Zuschlag dort kostet eher Aufträge, als dass er etwas
+deckt. Erst weiter draußen wird die Fahrt berechnet.
 
-Die Entsorgung wird nicht mehr über Pauschalen gerechnet, sondern über die
-tatsächlichen Fahrten:
+### Entsorgung
 
-```
-Volumen  ÷ 4 m³ pro Fahrt, aufgerundet  =  Anzahl Fahrten
-Fahrten  × 15 €                         =  Anlieferungsgebühren
-Fahrten  × 0,75 Std. × Anzahl Personen  =  Fahrzeit (kostet Stundensatz)
-```
+**Es gibt kein eigenes Fahrzeug und keinen Zugang zum Wertstoffhof** – der
+nimmt nur Privatanlieferer. Deshalb rechnet das Werkzeug nicht mehr über
+Fahrten. Im Formular wird einer von zwei Wegen gewählt:
 
-Das Volumen ist das angegebene. Nur bei der Entrümpelung ohne Angabe kommt es
-aus der Wohnfläche (0,33 m³ je m², mal Vermüllungsfaktor).
+**a) Sperrmüllabholung, vom Kunden bei ALBA bestellt**
 
-Die Checkboxen bei „Was muss entsorgt werden?" sind dadurch **keine
-Preispauschalen mehr**. Sie stehen im PDF und kosten nur dort extra, wo es
-real extra kostet – aktuell nur Sondermüll mit 60 €, weil der nicht mit auf
-den Anhänger darf. Zahlt ihr am Hof für Bauschutt gesondert, in
-`PREISE.abfallarten.bauschutt` eintragen.
+20 € je angefangene 5 m³, direkt zwischen Kunde und ALBA. **Kostet uns nichts
+und erscheint in keiner unserer Positionen** – was wir nicht auslegen, dürfen
+wir nicht berechnen. Im PDF steht ein Hinweis, damit der Kunde weiß, was er
+bestellen muss:
 
-**Annahme zur Fahrzeit:** Es fahren alle mit, weil nur ein Fahrzeug da ist
-und Beladen zu zweit schneller geht. Die Fahrzeit zählt deshalb für jede
-Person. Wenn einer weiterarbeitet, während der andere fährt:
-`PREISE.transport.nurEinePersonFaehrt` auf `true` setzen.
+> Sperrmüllabholung bitte selbst bei ALBA bestellen: bei etwa 20 m³ sind das
+> 4 × 20,00 € = 80,00 €, direkt an ALBA. Das Heraustragen an die Straße
+> übernehmen wir.
+
+Das Heraustragen steckt in der normalen Arbeitszeit.
+
+**b) Container**
+
+Wir bestellen. Der Preis wird **von Hand eingetragen** – er hängt an Größe,
+Abfallart und Standzeit und lässt sich nicht aus dem Volumen ableiten. Dazu
+kommen **10 % fürs Organisieren** (bestellen, Termin abstimmen, Abholung
+nachhalten). Ist kein Preis eingetragen, sagt das Ergebnis das, statt mit 0 €
+zu rechnen.
+
+**Grünabfallsäcke** werden stückweise berechnet: 5 € je Sack, Anzahl von Hand.
+
+### Mindestzeit
+
+Kleinster abgerechneter Arbeitsanteil: **2 Stunden je eingesetzter Person**.
+Zu zweit sind das 4 Personenstunden, also 140 €.
+
+Sie greift auf den Arbeitsanteil, nicht auf den Gesamtpreis: Container, Säcke,
+Material und Anfahrt füllen die Mindestzeit **nicht** auf. Sie schützt eure
+Zeit, nicht die Auslagen.
+
+Das ist auch der Grund, warum eine zu große Mannschaft einen kleinen Auftrag
+teurer macht – die Mindestzeit gilt je Person.
 
 ### Etagenaufschlag
 
 Der Aufschlag von 15 % je Etage ohne Aufzug wirkt **nur auf die Arbeit vor
-Ort** – nicht auf Anlieferungsgebühren, Fahrzeit, Material, Anfahrtszone oder
-Zusatzkosten. Ursprünglich war „15 % auf den Gesamtpreis" vorgegeben. Das war
-vertretbar, solange der Transport keine eigene Position war; jetzt würde es
-die Deponiefahrt teurer machen, nur weil die Wohnung im dritten Stock liegt.
+Ort** – nicht auf Container, Grünabfallsäcke, Material, Anfahrtszone oder
+Zusatzkosten. Ein Container wird nicht teurer, nur weil die Wohnung im dritten
+Stock liegt.
 
 ### Arbeitskraft: allein oder zu zweit?
 
@@ -500,25 +539,24 @@ wird **nicht** erfunden:
 
 ### Was die zweite Person kostet
 
-Nach dem Rechnen steht im Ergebnis eine Tabelle:
+Nach dem Rechnen steht im Ergebnis eine Tabelle, eine Zeile je verfügbarer
+Person. Für 32 m³ im 3. Stock ohne Aufzug:
 
 | Team | Vor Ort | Zeitslot | Richtwert |
 |---|---|---|---|
-| Allein | 12,9 Std. | 2,5 Tage | 1.038 € |
-| **2 Personen** | **9,45 Std.** | **2 Tage** | **1.353 €** |
+| Allein | 6,9 Std. | 9 Std. | 325 € |
+| **2 Personen** | **3,45 Std.** | **4,5 Std.** | **325 €** |
+| 3 Personen | 2,3 Std. | 3 Std. | 325 € |
 
-> Zu zweit: 3,45 Std. früher fertig, dafür 315 € teurer. Grund: Zum
-> Wertstoffhof fahrt ihr gemeinsam, die Fahrzeit zählt für beide.
+**Seit es kein eigenes Fahrzeug mehr gibt, kostet die zweite Person nichts
+extra.** Früher war das anders: Solange beide zum Wertstoffhof mitfuhren,
+zählte die Fahrzeit doppelt und die zweite Person machte denselben Auftrag
+315 € teurer. Diese Fahrzeit fällt weg – dieselbe Arbeit, auf mehr Schultern
+verteilt, kostet gleich viel und geht schneller.
 
-**Dass die zweite Person den Auftrag teurer macht, ist kein Rechenfehler.**
-Bei 32 m³ sind acht Fahrten nötig; fahrt ihr gemeinsam, zählt jede Fahrt
-doppelt. Das Räumen teilt sich, das Fahren nicht – deshalb halbiert sich die
-Zeit nicht, der Lohnanteil steigt aber.
-
-Wer das ändern will: `PREISE.transport.nurEinePersonFaehrt` auf `true`
-setzen. Dann fährt einer zum Hof, während der andere weiterräumt. Die zweite
-Person kostet dann nichts extra und spart trotzdem Zeit. Ob das praktisch
-geht, hängt am Auftrag – deshalb steht es auf `false`.
+Eine Ausnahme bleibt: **Unter der Mindestzeit hebt jede weitere Person den
+Preis**, weil sie je Person gilt. Ein 8-m³-Keller kostet allein 70 €
+(Mindestzeit), zu zweit 140 €.
 
 **Verglichen wird bei gleicher Arbeit, nicht bei gleicher Eingabe.** Beim
 Stundenauftrag (Garten, Abbruch, Bau) gibt man die Dauer vor Ort ein; mit
@@ -544,9 +582,9 @@ nicht weiterhilft.
 - **Grünschnitt** (`abfallarten.gruenschnitt`, 0 €) – steht auf 0, weil viele
   Höfe Grünschnitt kostenlos annehmen. Nachfragen: Gilt das auch für euch als
   Gewerbe? Wenn nicht, Betrag eintragen.
-- **Anlieferungspreis** (`transport.preisProAnlieferung`, 15 €) – prüfen, ob
-  der Hof euch als Gewerbe anders einstuft als privat, und ob Bauschutt oder
-  gemischte Ladungen mehr kosten.
+- **Containerpreise** – stehen nirgends fest, weil sie an Größe, Abfallart und
+  Standzeit hängen. Deshalb werden sie je Auftrag von Hand eingetragen. Wenn
+  sich ein Hauspreis einspielt, kann er als Vorgabe ins Formular.
 - **Erschwernisfaktoren** (`stundenAuftrag.erschwernis`) – 1,0 / 1,2 / 1,5 sind
   bewusst niedriger als die Vermüllungsgrade, weil man die Stunden beim
   Stundenauftrag selbst schätzt.

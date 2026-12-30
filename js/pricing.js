@@ -1,5 +1,5 @@
 /* =============================================================================
- * pricing.js — Kalkulationslogik Just & Luis
+ * pricing.js — Kalkulationslogik Klar Schiff
  * -----------------------------------------------------------------------------
  * Deckt alle Auftragsarten im Bau- und Entrümpelungsbereich ab.
  * Hier stehen ALLE Preise und die komplette Rechenlogik.
@@ -13,29 +13,57 @@
 const PREISE = {
   /* --- Gilt für jeden Auftrag --------------------------------------------- */
 
-  // Grundpauschale: Anfahrt, Fahrzeug, Grundaufwand (in Euro)
-  grundpauschale: 80,
-
-  // Stundensatz pro Person und Stunde (in Euro).
+  // Grundpauschale (in Euro).
   //
-  // WOHER DIESE ZAHL KOMMT: Sie steckt bereits in der Entrümpelungs-Formel.
-  // Dort sind 3,50 € pro m² angesetzt und 1 Stunde Aufwand je 15 m² —
-  // das sind 3,50 × 15 = 52,50 € pro Personenstunde, unabhängig von der
-  // Fläche. Damit rechnen Bau- und Abbruchaufträge mit demselben Satz wie
-  // Entrümpelungen. Wer hier etwas ändert, sollte auch
-  // entruempelung.proQuadratmeter mit anpassen, sonst driften die
-  // beiden Auftragsarten preislich auseinander.
-  stundensatzProPerson: 52.5,
+  // Steht auf 0: Es gibt kein eigenes Fahrzeug, also auch keine Fahrzeug-
+  // und Anfahrtskosten, die eine Pauschale decken müsste. Was die Fahrt zum
+  // Kunden kostet, steckt in den Anfahrtszonen weiter unten.
+  //
+  // Dass hier 0 steht, heißt NICHT, dass kleine Aufträge nichts kosten:
+  // Dafür gibt es die Mindestzeit (mindeststundenProPerson).
+  grundpauschale: 0,
+
+  /* --- Stundensätze je Person und Stunde (in Euro) ------------------------
+   * Entscheidung des Inhabers vom Dezember 2026.
+   *
+   * Gartenarbeiten haben einen EIGENEN, niedrigeren Satz. Früher stand hier
+   * der Grundsatz, es dürfe keinen eigenen Garten-Satz geben, damit dieselbe
+   * Arbeit nicht je nach gewählter Auftragsart unterschiedlich kostet. Das
+   * gilt nicht mehr: Gartenarbeit ist körperlich leichter und wird am Markt
+   * niedriger bezahlt als eine Entrümpelung. Der Unterschied ist gewollt.
+   *
+   * Wer hier etwas ändert, muss nichts weiter anfassen: Die Entrümpelungs-
+   * Formel (proQuadratmeter) wird weiter unten daraus ABGELEITET.
+   * ---------------------------------------------------------------------- */
+  stundensaetze: {
+    entruempelung: 35,
+    abbruch: 35,
+    sonstiges: 35,
+    garten: 28,
+
+    // NICHT vom Inhaber entschieden – hier steht vorläufig derselbe Satz wie
+    // bei Abbruch und Sonstiges. Genannt wurden nur Entrümpelung, Abbruch,
+    // Sonstiges (35 €) und Garten (28 €); Bau/Montage fehlte in der Liste.
+    // Bitte festlegen und diesen Hinweis dann löschen.
+    bau: 35,
+  },
+
+  /* --- Mindestzeit ---------------------------------------------------------
+   * Kleinster abgerechneter Arbeitsanteil: 2 Stunden JE EINGESETZTER PERSON.
+   * Zu zweit sind das also 4 Personenstunden.
+   *
+   * Greift auf den Arbeitsanteil (Räum- bzw. Stundenanteil samt Kellerabteil
+   * und Erschwernis), nicht auf Container, Säcke, Material oder Anfahrt:
+   * Die Mindestzeit schützt EURE Zeit, nicht die Auslagen.
+   * ---------------------------------------------------------------------- */
+  mindeststundenProPerson: 2,
 
   // Aufschlag, wenn KEIN Aufzug vorhanden ist: 15 % pro Etage über dem EG.
   //
-  // WICHTIG: Der Aufschlag wirkt nur auf die Arbeit VOR ORT (Grundpauschale,
-  // Räum- bzw. Stundenanteil, Kellerabteil). Nicht auf Anlieferungsgebühren,
-  // Fahrzeit, Material, Anfahrtszone oder Zusatzkosten — die Fahrt zur
-  // Deponie wird nicht teurer, nur weil die Wohnung im 3. Stock liegt.
-  // Ursprünglich war "15 % auf den Gesamtpreis" vorgegeben; das war eine
-  // Vereinfachung und fällt jetzt auf, wo der Transport eine große
-  // Position ist.
+  // WICHTIG: Der Aufschlag wirkt nur auf die Arbeit VOR ORT (Räum- bzw.
+  // Stundenanteil, Kellerabteil). Nicht auf Container, Grünabfallsäcke,
+  // Material, Anfahrtszone oder Zusatzkosten — ein Container wird nicht
+  // teurer, nur weil die Wohnung im 3. Stock liegt.
   etagenaufschlagOhneAufzug: 0.15,
 
   /* --- Umsatzsteuer ------------------------------------------------------- */
@@ -52,11 +80,15 @@ const PREISE = {
     satz: 0.19,
   },
 
-  /* --- Anfahrt: Zonen um die Kleiststraße, Braunschweig-Stöckheim --------- */
+  /* --- Anfahrt: Zonen um die Kleiststraße, Braunschweig-Stöckheim ---------
+   * Braunschweig und Wolfenbüttel kosten nichts extra – das ist das eigene
+   * Einzugsgebiet, und ein Zuschlag dort kostet eher Aufträge, als dass er
+   * etwas deckt. Erst weiter draußen wird die Fahrt berechnet.
+   * ---------------------------------------------------------------------- */
   anfahrt: {
     zonen: {
       zone1: { zuschlag: 0 },
-      zone2: { zuschlag: 20 },
+      zone2: { zuschlag: 0 },
       zone3: { zuschlag: 45 },
       // Zone 4 rechnet zusätzlich die Kilometer über der Freigrenze,
       // Hin- und Rückfahrt gezählt.
@@ -64,23 +96,37 @@ const PREISE = {
     },
   },
 
-  /* --- Transport und Entsorgung ------------------------------------------- */
-  // Ihr fahrt selbst: Pkw mit Anhänger, Abgabe am Wertstoffhof/Deponie.
-  transport: {
-    // Was pro Fahrt reinpasst, in m³ (Anhänger + Kofferraum)
-    kapazitaetProFahrt: 4,
+  /* --- Entsorgung ----------------------------------------------------------
+   * Es gibt weder Pkw-Anhänger noch Zugang zum Wertstoffhof – der nimmt nur
+   * Privatanlieferer. Deshalb wird NICHT mehr über Fahrten gerechnet. Statt
+   * dessen zwei Wege, die im Formular gewählt werden:
+   *
+   *   sperrmuell  Der KUNDE bestellt die Sperrmüllabholung bei ALBA.
+   *               Kostet uns nichts und erscheint deshalb in keiner unserer
+   *               Positionen – nur als Hinweis im PDF, damit der Kunde weiß,
+   *               was er bestellen muss. Das Raustragen an die Straße steckt
+   *               in der normalen Arbeitszeit.
+   *   container   Wir bestellen einen Container. Der Preis wird von Hand
+   *               eingetragen (er hängt an Größe, Abfallart und Standzeit)
+   *               und bekommt einen Organisationsaufschlag.
+   *
+   * Grünabfallsäcke werden stückweise berechnet.
+   * ---------------------------------------------------------------------- */
+  entsorgung: {
+    // Sperrmüllabholung ALBA: Preis je angefangene Mengeneinheit, den der
+    // KUNDE zahlt. Steht hier nur, um ihm im PDF zu sagen, womit er rechnen
+    // muss – in unsere Rechnung geht davon nichts ein.
+    sperrmuellAlba: {
+      euroJeEinheit: 20,
+      kubikmeterJeEinheit: 5,
+    },
 
-    // Was eine Anlieferung am Hof kostet (in Euro)
-    preisProAnlieferung: 15,
+    // Aufschlag auf den von Hand eingetragenen Containerpreis, für
+    // Bestellen, Termin abstimmen und Abholung nachhalten.
+    containerAufschlag: 0.1,
 
-    // Dauer einer Fahrt: hinfahren, abladen, zurückkommen (in Stunden)
-    stundenProFahrt: 0.75,
-
-    // false = alle fahren mit (nur ein Fahrzeug, Beladen geht zu zweit
-    // schneller). Die Fahrzeit zählt dann für jede Person.
-    // true  = einer fährt, der andere arbeitet weiter. Günstiger, aber dann
-    // stimmt die Dauer vor Ort nicht mehr mit der Fahrzeit zusammen.
-    nurEinePersonFaehrt: false,
+    // Grünabfallsack, je Stück (in Euro)
+    gruenabfallsackEuro: 5,
   },
 
   // Zeitpuffer für den Kalender: 30 % auf die geschätzte Dauer vor Ort
@@ -96,7 +142,7 @@ const PREISE = {
   rundungSpanne: 10,
 
   /* --- Wer arbeitet ------------------------------------------------------
-   * Zurzeit sind das zwei Leute: Just und Luis. Mehr gibt es nicht, also
+   * Zurzeit sind das drei Leute: Just, Luis und Fabio. Mehr gibt es nicht, also
    * empfiehlt das Werkzeug auch nie mehr. Kommt jemand dazu, hier erhöhen –
    * die Empfehlung rechnet dann von selbst damit.
    *
@@ -107,7 +153,7 @@ const PREISE = {
    * ---------------------------------------------------------------------- */
   team: {
     // Wie viele Personen überhaupt zur Verfügung stehen
-    verfuegbar: 2,
+    verfuegbar: 3,
 
     // Ab dieser Menge lohnt die zweite Person bei einer Entrümpelung (m³)
     zweitePersonAbKubikmeter: 12,
@@ -125,8 +171,9 @@ const PREISE = {
 
   /* --- Nur Entrümpelung --------------------------------------------------- */
   entruempelung: {
-    // Preis pro Quadratmeter Wohnfläche (in Euro)
-    proQuadratmeter: 3.5,
+    // proQuadratmeter steht NICHT hier: Der Preis je m² wird aus dem
+    // Stundensatz abgeleitet (siehe 1b), damit beide immer zueinander
+    // passen. 35 € je Personenstunde ÷ 15 m² je Stunde = 2,33 € je m².
 
     // Multiplikator nach Vermüllungsgrad (wirkt auf Pauschale + Fläche)
     vermuellung: { leicht: 1.0, mittel: 1.3, stark: 1.7 },
@@ -238,24 +285,45 @@ const PREISE = {
 /* -----------------------------------------------------------------------------
  * 1b) ABGELEITETE KONSTANTEN
  * -----------------------------------------------------------------------------
- * Diese beiden Werte werden NICHT frei gesetzt, sondern aus den Zahlen oben
+ * Diese Werte werden NICHT frei gesetzt, sondern aus den Zahlen oben
  * errechnet. Damit kostet dieselbe Arbeit gleich viel, egal ob sie über die
- * Wohnfläche oder über ein angegebenes Volumen gerechnet wird – sonst würde
- * eine importierte Anfrage anders bepreist als dieselbe Wohnung von Hand.
+ * Wohnfläche, über ein angegebenes Volumen oder über Stunden gerechnet wird –
+ * sonst würde eine importierte Anfrage anders bepreist als dieselbe Wohnung
+ * von Hand.
  *
- * Wer oben proQuadratmeter, quadratmeterProStunde oder
- * kubikmeterProQuadratmeter ändert, muss hier nichts anfassen.
+ * Wer oben am Stundensatz, an quadratmeterProStunde oder an
+ * kubikmeterProQuadratmeter dreht, muss hier nichts anfassen.
  * -------------------------------------------------------------------------- */
 
-// Preis je Kubikmeter Räumgut: 3,50 € je m² geteilt durch 0,333 m³ je m²
-// ergibt 10,50 € je m³.
-PREISE.entruempelung.preisProKubikmeter =
-  PREISE.entruempelung.proQuadratmeter / PREISE.entruempelung.kubikmeterProQuadratmeter;
+// Preis je Quadratmeter Wohnfläche: 35 € je Personenstunde geteilt durch
+// 15 m², die eine Person in der Stunde schafft, ergibt 2,33 € je m².
+PREISE.entruempelung.proQuadratmeter =
+  PREISE.stundensaetze.entruempelung / PREISE.entruempelung.quadratmeterProStunde;
 
 // Wie viele Kubikmeter eine Person in einer Stunde schafft: 15 m² je Stunde
 // mal 0,333 m³ je m² ergibt 5 m³ je Personenstunde.
 PREISE.entruempelung.kubikmeterProPersonenstunde =
   PREISE.entruempelung.quadratmeterProStunde * PREISE.entruempelung.kubikmeterProQuadratmeter;
+
+// Preis je Kubikmeter Räumgut: 35 € je Personenstunde geteilt durch 5 m³,
+// die eine Person in der Stunde schafft, ergibt 7,00 € je m³.
+//
+// Bewusst aus dem Stundensatz abgeleitet und NICHT aus proQuadratmeter:
+// 35/15 lässt sich nicht glatt schreiben, und der Rundungsrest würde sich
+// über den Umweg fortpflanzen. So bleiben beide Wege exakt bei 35 € je
+// Personenstunde.
+PREISE.entruempelung.preisProKubikmeter =
+  PREISE.stundensaetze.entruempelung / PREISE.entruempelung.kubikmeterProPersonenstunde;
+
+/**
+ * Der Stundensatz für eine Auftragsart, in Euro je Person und Stunde.
+ * Unbekannte Arten bekommen den Entrümpelungs-Satz – das ist der Satz für
+ * die Hauptleistung und damit die sicherste Annahme.
+ */
+function stundensatzFuer(auftragsart) {
+  const satz = PREISE.stundensaetze[auftragsart];
+  return typeof satz === 'number' ? satz : PREISE.stundensaetze.entruempelung;
+}
 
 /* -----------------------------------------------------------------------------
  * 2) AUFTRAGSARTEN
@@ -613,16 +681,34 @@ function empfehlePersonen(eingaben) {
       ' vor Ort – mehr als ein Arbeitstag');
   }
 
-  /* --- Reicht auch die zweite Person nicht? ------------------------------- */
+  /* --- Reicht die empfohlene Mannschaft für einen Tag? --------------------
+   * Wenn nicht, kommt die nächste Person dazu – solange es eine gibt. Ohne
+   * diesen Schritt wäre die dritte Person nie erreichbar: Die Regeln oben
+   * kennen nur „zu zweit", weil es lange nur zwei gab.
+   *
+   * Dass mehr Leute hier nicht einfach immer besser sind, dafür sorgt die
+   * Mindestzeit: Sie gilt je Person und macht einen kleinen Auftrag mit zu
+   * großer Mannschaft teurer.
+   * -------------------------------------------------------------------- */
   personen = Math.min(personen, t.verfuegbar);
-  const empfohlen = vergleich.find(function (z) { return z.personen === personen; });
-  const dauerEmpfohlen = empfohlen ? empfohlen.ergebnis.dauerVorOrt : dauerAllein;
+  const dauerBei = function (n) {
+    const zeile = vergleich.find(function (z) { return z.personen === n; });
+    return zeile ? zeile.ergebnis.dauerVorOrt : dauerAllein;
+  };
+
+  while (personen < t.verfuegbar && dauerBei(personen) > t.stundenProTagUndPerson) {
+    personen += 1;
+    gruende.push('Zu ' + (personen - 1) + ' wäre das mehr als ein Arbeitstag – ' +
+      'mit ' + personen + ' passt es an einen Tag');
+  }
+
+  const dauerEmpfohlen = dauerBei(personen);
   if (dauerEmpfohlen > t.stundenProTagUndPerson) {
     const tage = Math.ceil((dauerEmpfohlen / t.stundenProTagUndPerson) * 2) / 2;
     warnungen.push('Auch zu ' + personen + ' sind das ' +
       formatStunden(dauerEmpfohlen) + ' vor Ort, also etwa ' +
       String(tage).replace('.', ',') + ' Arbeitstage. Mehr Leute gibt es ' +
-      'nicht – entweder auf zwei Tage legen oder jemanden dazuholen.');
+      'nicht – entweder auf mehrere Tage legen oder jemanden dazuholen.');
   }
 
   if (!gruende.length) {
@@ -702,27 +788,46 @@ function berechnePreis(eingaben) {
   const art = AUFTRAGSARTEN[eingaben.auftragsart] ? eingaben.auftragsart : 'entruempelung';
   const modell = AUFTRAGSARTEN[art].modell;
   const personen = Math.max(1, Number(eingaben.personen) || 1);
-  const t = PREISE.transport;
 
   // Zwei Töpfe: "arbeit" bekommt den Etagenaufschlag, "neben" nicht.
   const positionen = [];
   let arbeit = 0;
   let neben = 0;
 
+  /*
+   * Jede Position wird auf Cent gerundet, bevor sie in die Summe geht.
+   * Ohne das schleppt eine Zwischenrechnung wie 35/15 ihren Rundungsrest
+   * durch den ganzen Preis (224,00000000000003 statt 224,00) – was in
+   * keiner Anzeige auffällt, aber jeden exakten Vergleich kaputt macht.
+   */
+  function aufCent(betrag) {
+    return Math.round(betrag * 100) / 100;
+  }
   function zurArbeit(label, betrag) {
-    positionen.push({ label: label, betrag: betrag });
-    arbeit += betrag;
+    const wert = aufCent(betrag);
+    positionen.push({ label: label, betrag: wert });
+    arbeit += wert;
   }
   function zuNeben(label, betrag) {
-    positionen.push({ label: label, betrag: betrag });
-    neben += betrag;
+    const wert = aufCent(betrag);
+    positionen.push({ label: label, betrag: wert });
+    neben += wert;
   }
 
-  zurArbeit('Grundpauschale (Anfahrt)', PREISE.grundpauschale);
+  // Steht die Grundpauschale auf 0, erscheint sie auch nicht als Position:
+  // eine Zeile mit 0,00 € ist nur Rauschen.
+  if (PREISE.grundpauschale > 0) {
+    zurArbeit('Grundpauschale', PREISE.grundpauschale);
+  }
 
-  let arbeitsstunden = 0;   // Personenstunden vor Ort, ohne Fahrten
+  let arbeitsstunden = 0;   // Personenstunden vor Ort
   let volumen = 0;          // zu entsorgendes Volumen in m³
   let volumenHerkunft = 'angegeben';   // "angegeben" oder "geschätzt"
+
+  // Interne Hinweise (für den Bericht) und Hinweise AN DEN KUNDEN (fürs PDF)
+  const hinweise = [];
+  const kundenhinweise = [];
+  let mindestzeitGegriffen = false;
 
   if (modell === 'flaeche') {
     /* ---------- Entrümpelung ---------------------------------------------
@@ -794,9 +899,10 @@ function berechnePreis(eingaben) {
     const faktor = st.erschwernis[grad];
 
     arbeitsstunden = dauer * personen;
-    const arbeitskosten = arbeitsstunden * PREISE.stundensatzProPerson;
+    const satz = stundensatzFuer(art);
+    const arbeitskosten = arbeitsstunden * satz;
     zurArbeit(
-      'Arbeitszeit (' + formatStunden(arbeitsstunden) + ' \u00d7 ' + formatEuroCent(PREISE.stundensatzProPerson) + ')',
+      'Arbeitszeit (' + formatStunden(arbeitsstunden) + ' \u00d7 ' + formatEuroCent(satz) + ')',
       arbeitskosten
     );
 
@@ -822,20 +928,79 @@ function berechnePreis(eingaben) {
     volumenHerkunft = 'angegeben';
   }
 
-  /* ---------- Transport zur Entsorgung ------------------------------------ */
-  const fahrten = volumen > 0 ? Math.ceil(volumen / t.kapazitaetProFahrt) : 0;
-  const personenProFahrt = t.nurEinePersonFaehrt ? 1 : personen;
-  const fahrtstunden = fahrten * t.stundenProFahrt * personenProFahrt;
-
-  if (fahrten > 0) {
-    zuNeben(
-      'Fahrzeit Entsorgung (' + fahrten + ' \u00d7 ' + formatStunden(t.stundenProFahrt) +
-        (personenProFahrt > 1 ? ' \u00d7 ' + personenProFahrt + ' Pers.' : '') + ')',
-      fahrtstunden * PREISE.stundensatzProPerson
+  /* ---------- Mindestzeit --------------------------------------------------
+   * Kleinster abgerechneter Arbeitsanteil: mindeststundenProPerson je Person.
+   * Gerechnet wird gegen den Arbeitsanteil, nicht gegen den Gesamtpreis –
+   * Container und Säcke sind Auslagen und sollen die Mindestzeit nicht
+   * auffüllen.
+   * ---------------------------------------------------------------------- */
+  const mindestbetrag = PREISE.mindeststundenProPerson * personen * stundensatzFuer(art);
+  if (arbeit < mindestbetrag) {
+    zurArbeit(
+      'Mindestzeit (' + formatStunden(PREISE.mindeststundenProPerson) + ' \u00d7 ' +
+        personen + ' Pers. \u00d7 ' + formatEuroCent(stundensatzFuer(art)) + ')',
+      mindestbetrag - arbeit
     );
+    mindestzeitGegriffen = true;
+  }
+
+  /* ---------- Entsorgung ---------------------------------------------------
+   * Kein eigenes Fahrzeug, kein Wertstoffhof: Entweder der Kunde bestellt
+   * die Sperrmüllabholung bei ALBA (kostet uns nichts), oder wir bestellen
+   * einen Container (Preis von Hand, plus Organisationsaufschlag).
+   * ---------------------------------------------------------------------- */
+  const ent = PREISE.entsorgung;
+  const weg = eingaben.entsorgungsweg === 'container' ||
+              eingaben.entsorgungsweg === 'sperrmuell'
+    ? eingaben.entsorgungsweg : 'keine';
+
+  if (weg === 'container') {
+    const containerpreis = Math.max(0, Number(eingaben.containerpreis) || 0);
+    if (containerpreis > 0) {
+      zuNeben('Container', containerpreis);
+      if (ent.containerAufschlag > 0) {
+        zuNeben(
+          'Container organisieren (' + Math.round(ent.containerAufschlag * 100) + ' %)',
+          containerpreis * ent.containerAufschlag
+        );
+      }
+    } else {
+      hinweise.push('Container gewählt, aber kein Preis eingetragen – ' +
+        'beim Entsorger erfragen und oben eintragen.');
+    }
+  } else if (weg === 'sperrmuell') {
+    /*
+     * Die Abholung bestellt und bezahlt der KUNDE. Deshalb KEINE Position:
+     * Was wir nicht auslegen, dürfen wir nicht berechnen. Er soll aber
+     * wissen, womit er rechnen muss – das steht als Hinweis im PDF.
+     */
+    const einheiten = volumen > 0
+      ? Math.ceil(volumen / ent.sperrmuellAlba.kubikmeterJeEinheit)
+      : 0;
+    if (einheiten > 0) {
+      kundenhinweise.push(
+        'Sperrmüllabholung bitte selbst bei ALBA bestellen: bei etwa ' +
+        formatVolumen(volumen) + ' sind das ' + einheiten + ' \u00d7 ' +
+        formatEuroCent(ent.sperrmuellAlba.euroJeEinheit) + ' = ' +
+        formatEuroCent(einheiten * ent.sperrmuellAlba.euroJeEinheit) +
+        ', direkt an ALBA. Das Heraustragen an die Straße übernehmen wir.'
+      );
+    } else {
+      kundenhinweise.push(
+        'Sperrmüllabholung bitte selbst bei ALBA bestellen (' +
+        formatEuroCent(ent.sperrmuellAlba.euroJeEinheit) + ' je angefangene ' +
+        ent.sperrmuellAlba.kubikmeterJeEinheit + ' m\u00b3). Das Heraustragen ' +
+        'an die Straße übernehmen wir.'
+      );
+    }
+  }
+
+  /* ---------- Grünabfallsäcke --------------------------------------------- */
+  const saecke = Math.max(0, Math.round(Number(eingaben.gruenabfallsaecke) || 0));
+  if (saecke > 0) {
     zuNeben(
-      'Anlieferung (' + fahrten + ' \u00d7 ' + formatEuroCent(t.preisProAnlieferung) + ')',
-      fahrten * t.preisProAnlieferung
+      'Grünabfallsäcke (' + saecke + ' \u00d7 ' + formatEuroCent(ent.gruenabfallsackEuro) + ')',
+      saecke * ent.gruenabfallsackEuro
     );
   }
 
@@ -874,7 +1039,7 @@ function berechnePreis(eingaben) {
     });
   }
 
-  const kalkulationspreis = arbeit + etagenZuschlag + neben;
+  const kalkulationspreis = Math.round((arbeit + etagenZuschlag + neben) * 100) / 100;
 
   /* ---------- Kundenspanne -----------------------------------------------
    * Nennt die Anfrage eine Volumen-SPANNE (z. B. „etwa 22–42 m³"), dann
@@ -908,7 +1073,9 @@ function berechnePreis(eingaben) {
     bis = rundeAuf(kalkulationspreis * (1 + PREISE.spanneProzent), PREISE.rundungSpanne);
   }
 
-  const personenstunden = arbeitsstunden + fahrtstunden;
+  // Ohne eigenes Fahrzeug gibt es keine Fahrzeit mehr: Die Personenstunden
+  // sind genau die Arbeitszeit vor Ort.
+  const personenstunden = arbeitsstunden;
   const dauerVorOrt = personenstunden / personen;
   const zeitslot = aufHalbeStundenAufrunden(dauerVorOrt * (1 + PREISE.zeitpuffer));
 
@@ -923,7 +1090,6 @@ function berechnePreis(eingaben) {
     personen: personen,
     personenstunden: personenstunden,
     arbeitsstunden: arbeitsstunden,
-    fahrtstunden: fahrtstunden,
     dauerVorOrt: dauerVorOrt,
     zeitslot: zeitslot,
     zeitslotText: formatZeitslot(zeitslot),
@@ -938,7 +1104,11 @@ function berechnePreis(eingaben) {
     spanneHerkunft: ausVolumenspanne ? 'volumenspanne' : 'prozent',
     spanneVolumenMin: ausVolumenspanne ? spanneMin : 0,
     spanneVolumenMax: ausVolumenspanne ? spanneMax : 0,
-    fahrten: fahrten,
+    // Hinweise für den internen Bericht und für das Kunden-PDF
+    hinweise: hinweise,
+    kundenhinweise: kundenhinweise,
+    mindestzeitGegriffen: mindestzeitGegriffen,
+    entsorgungsweg: weg,
     zone: zoneKey,
     positionen: positionen,
   };
